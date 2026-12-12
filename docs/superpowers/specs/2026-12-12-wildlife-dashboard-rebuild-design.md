@@ -1,6 +1,6 @@
 # Wildlife dashboard rebuild: design
 
-Date: 2026-12-12 · Status: draft for approval
+Date: 2026-12-12 · Status: approved 2026-12-12
 
 ## Intent
 
@@ -87,7 +87,7 @@ You picked A, with the condition that nothing comes from the old repo.
 - **Data:** Neon Postgres through the Vercel Marketplace. Seed script with about 60 realistic reports over the past 14 days.
 - **Live updates:** the dashboard polls every 10 seconds. No websockets.
 - **Simulator:** a Vercel Schedule calls a private route every 5 minutes. The route adds one weighted-random report: mostly sightings and crop damage, sometimes conflict, and rarely a disaster alert. It also moves a few open reports one status forward.
-- **Staff sign-in (decided by you):** one account per person, no shared password. Only a handful of accounts (five or fewer), created by you. There's no public sign-up page. All write API routes check the signed-in user on the server, so hiding buttons isn't the only protection. Visitors see the same dashboard with the log button and status controls hidden. Every report and status change records which staff member made it, and the detail panel's timeline shows it. How sign-in is provided (a hosted service, or accounts stored in our own database) is still open.
+- **Staff sign-in (decided by you):** one account per person, no shared password. Only a handful of accounts (five or fewer), created by you. There's no public sign-up page. All write API routes check the signed-in user on the server, so hiding buttons isn't the only protection. Visitors see the same dashboard with the log button and status controls hidden. Every report and status change records which staff member made it, and the detail panel's timeline shows it. Sign-in uses a hosted service (your choice): **Clerk**, installed through the Vercel Marketplace (`vercel integration add clerk`). Sign-up mode is set to Restricted, so only people you invite can make an account. Write routes check `auth()` on the server, and the staff member's Clerk user ID and name are stored on each change.
 - **Flash banner:** shows for any new Critical report, not only disasters. A tiger inside a village is as urgent as a flash flood.
 - **Region name:** a new fictional name, not "Chinnmalabar". Village names are fictional Kannada-style names checked against real villages nearby so none collide.
 
@@ -127,7 +127,7 @@ Each feature owns its own folder. Shared types live only in `lib/types.ts`, whic
 | 11 | Live simulator: scheduled route that adds reports and advances statuses | `app/api/simulate/`, `lib/simulate/`, schedule config | 2, 8, 9, 10 |
 | 12 | Design pass: phone layout, empty and loading states, accessibility | styles and component polish only | 5–11 |
 | 13 | Launch: Vercel production, demo seed, screenshots in README | config, README | 12 |
-| 14 | Staff sign-in: per-person accounts, no sign-up, write routes protected, view-only for visitors, staff name on every change | `app/staff/`, `lib/auth.ts` | 2 |
+| 14 | Staff sign-in (Clerk, restricted sign-up): per-person accounts, write routes protected, view-only for visitors, staff name on every change | `app/staff/`, `lib/auth.ts` | 2 |
 
 **Merge order:** 1 → 2 and 3 in either order → 4 and 14 → 5 and 8 in parallel → 6 → 7, 9 and 10 in parallel → 11 → 12 → 13. Status buttons in PR 5 are built behind the staff check from the start, so 14 merges before 5. Every PR goes from a branch to `main` with CI passing. Nothing is pushed straight to `main`.
 
