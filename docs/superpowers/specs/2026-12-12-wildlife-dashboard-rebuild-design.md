@@ -72,7 +72,12 @@ You picked A, with the condition that nothing comes from the old repo.
 - The wildlife list, crop damage and disaster alerts, as above.
 - A simple, minimal green UI where the map stands out.
 - One issue and one PR per feature, structured so PRs don't conflict.
-- A new repo with nothing from the old one.
+- A new repo with nothing from the old one: `wildlife-reserve-dashboard`, **private** on GitHub.
+- **Live simulation:** the demo adds a realistic report or alert on its own every few minutes, so the board looks alive.
+- The old repo gets its PRs and issues closed and is archived.
+
+### Still open
+- **Who can edit on the public URL** (no sign-in): anyone with a nightly reset back to the seed data (my recommendation), a shared passcode for editing, or view-only.
 
 ### My calls (correct any of these)
 - **Stack:** Next.js (App Router) with TypeScript on Vercel, which matches how you already deploy.
@@ -80,6 +85,8 @@ You picked A, with the condition that nothing comes from the old repo.
 - **Overlays:** village, zone and reserve shapes drawn by hand over the imagery in geojson.io and saved as GeoJSON files in the repo, so they line up with real fields and rooftops.
 - **Data:** Neon Postgres through the Vercel Marketplace. Seed script with about 60 realistic reports over the past 14 days.
 - **Live updates:** the dashboard polls every 10 seconds. No websockets.
+- **Simulator:** a Vercel Schedule calls a private route every 5 minutes. The route adds one weighted-random report: mostly sightings and crop damage, sometimes conflict, and rarely a disaster alert. It also moves a few open reports one status forward.
+- **Flash banner:** shows for any new Critical report, not only disasters. A tiger inside a village is as urgent as a flash flood.
 - **Region name:** a new fictional name, not "Chinnmalabar". Village names are fictional Kannada-style names checked against real villages nearby so none collide.
 
 ## How reports are organized
@@ -115,10 +122,11 @@ Each feature owns its own folder. Shared types live only in `lib/types.ts`, whic
 | 8 | Wildlife catalog: the 12 species, icons, used in forms and filters | `data/species.ts`, `components/species/` | 2 |
 | 9 | Crop damage: crop types, fields, damage summary per village | `data/crops.ts`, `components/crops/` | 2, 5 |
 | 10 | Disaster alerts: hazard types, zone shading, flash banner | `components/alerts/`, `components/map/layers/alerts.ts` | 4, 5 |
-| 11 | Design pass: phone layout, empty and loading states, accessibility | styles and component polish only | 5–10 |
-| 12 | Launch: Vercel production, demo seed, screenshots in README | config, README | 11 |
+| 11 | Live simulator: scheduled route that adds reports and advances statuses | `app/api/simulate/`, `lib/simulate/`, schedule config | 2, 8, 9, 10 |
+| 12 | Design pass: phone layout, empty and loading states, accessibility | styles and component polish only | 5–11 |
+| 13 | Launch: Vercel production, demo seed, screenshots in README | config, README | 12 |
 
-**Merge order:** 1 → 2 and 3 in either order → 4 → 5 and 8 in parallel → 6 → 7, 9 and 10 in parallel → 11 → 12. Every PR goes from a branch to `main` with CI passing. Nothing is pushed straight to `main`.
+**Merge order:** 1 → 2 and 3 in either order → 4 → 5 and 8 in parallel → 6 → 7, 9 and 10 in parallel → 11 → 12 → 13. Every PR goes from a branch to `main` with CI passing. Nothing is pushed straight to `main`.
 
 ## Definition of done
 
