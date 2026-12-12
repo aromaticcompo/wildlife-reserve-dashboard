@@ -1,0 +1,140 @@
+# Wildlife dashboard rebuild: design
+
+Date: 2026-12-12 · Status: draft for approval
+
+## Intent
+
+Rebuild the village wildlife dashboard from scratch, mainly because the current map doesn't look like a real place. The region is imaginary, but the map has to look real enough to impress: a satellite photo with real forest, fields and rooftops. Around that map, the dashboard has to be genuinely useful. What matters most is how reports are logged and organized.
+
+The old repo (`chinnmalabar-wildlife-dashboard`) is **not** used: no code, data files, traced rivers, images or scripts carry over. This is a new repo built from an empty folder.
+
+## Goals
+
+1. **A realistic satellite map.** Real satellite imagery of a real forest-edge area, with a fictional region, villages, zones and reserve drawn on top. It must stay sharp when zoomed into a village.
+2. **10 villages, each split into zones.** Developed rural villages with roads, farms, houses, a school and a market, not tribal settlements. Typical zones are residential, farmland, school or market, forest edge and water.
+3. **A tiger reserve** next to the villages, with a core zone, a buffer zone and a wildlife corridor.
+4. **Clear report logging and organizing.** Every report has a type, place (village and zone), time, severity and status. Reports can be filtered, grouped and worked through from new to resolved.
+5. **The full range of tiger-reserve wildlife, not only tigers:** tiger, leopard, Asian elephant, gaur, sloth bear, dhole, sambar, chital, wild boar, mugger crocodile, king cobra and Indian peafowl.
+6. **Crop damage** as its own report type: crop, area affected and the animal responsible.
+7. **Disaster alerts** for flash floods, floods, erosion and landslides, and earthquakes. Each alert lists the zones it affects, and those zones are highlighted on the map. A new high-severity alert shows a flash banner.
+
+## Non-goals
+
+- Real-world live data feeds (weather, seismic, forest department). All data is fictional and comes from seed data and the in-app report form.
+- User accounts or sign-in. This is a single-operator demo.
+- 3D terrain, a voice helpline and multiple languages. These go on the later list.
+
+## Anti-goals (a failure even if it works)
+
+- A map that looks drawn, painted or AI-generated.
+- UI that looks AI-generated: glows, gradients, decorative pills, glassmorphism or cartoon icons.
+- UI chrome competing with the map for attention.
+- Real village names placed on the real land. All place names are fictional.
+
+## Who uses it
+
+A range or village response officer at a desk. They see what's happening across the 10 villages and the reserve, log new reports, and move reports through to resolved. A secondary audience is anyone you demo it to, such as judges or reviewers, who should be impressed in the first 10 seconds.
+
+## Design direction
+
+- **Mood:** calm, official and useful, like a forest department operations screen rather than a startup landing page.
+- **Palette:** greens only for the UI, with a neutral off-white or near-black surface. Map overlay colours are the one exception: report types and severities need distinct colours. Keep these muted and few, plus one strong colour for flash alerts.
+- **Layout:** the map fills most of the screen. A narrow reports panel sits on the left, and a detail panel slides in for the selected report. Phone layout: map on top, reports below.
+- **Type:** one plain sans-serif font.
+
+```
+┌──────────────┬───────────────────────────────────────┐
+│ ⚠ FLASH FLOOD · Zone K2 · 4 min ago            [view]│
+├──────────────┬───────────────────────────────────────┤
+│ Reports  [+] │                                       │
+│ filter ▾     │        SATELLITE MAP                  │
+│ ● Elephant   │   villages · zones · reserve · pins   │
+│   Malegudda  │                                       │
+│   Farmland 2 │                                       │
+│ ● Crop · …   │                                       │
+└──────────────┴───────────────────────────────────────┘
+```
+
+## Approaches considered (for the map)
+
+- **A. Real satellite imagery with fictional overlays (picked).** MapLibre GL with satellite tiles of a real Western Ghats forest edge, plus GeoJSON overlays for the fictional villages, zones and reserve. It's realistic at every zoom. The trade-offs: the ground is a real place, and the imagery needs attribution and a free API key.
+- **B. One AI-generated satellite-style image.** Fully fictional, but it blurs when zoomed and details drift. This is what disappointed last time. Rejected.
+- **C. Free Sentinel-2 imagery.** Real, but at 10 m per pixel no rooftops are visible. Rejected.
+
+You picked A, with the condition that nothing comes from the old repo.
+
+## Decisions
+
+### Decided by you
+- Satellite realism, approach A.
+- About 10 villages, each with zones, plus a tiger reserve.
+- Developed rural villages, not tribal ones.
+- The wildlife list, crop damage and disaster alerts, as above.
+- A simple, minimal green UI where the map stands out.
+- One issue and one PR per feature, structured so PRs don't conflict.
+- A new repo with nothing from the old one.
+
+### My calls (correct any of these)
+- **Stack:** Next.js (App Router) with TypeScript on Vercel, which matches how you already deploy.
+- **Map:** MapLibre GL JS with MapTiler Satellite tiles (free tier, key in `.env`). The location is a forest edge beside a reservoir in the Western Ghats, chosen fresh by looking at the imagery. The Kabini/Nagarhole area is the first candidate.
+- **Overlays:** village, zone and reserve shapes drawn by hand over the imagery in geojson.io and saved as GeoJSON files in the repo, so they line up with real fields and rooftops.
+- **Data:** Neon Postgres through the Vercel Marketplace. Seed script with about 60 realistic reports over the past 14 days.
+- **Live updates:** the dashboard polls every 10 seconds. No websockets.
+- **Region name:** a new fictional name, not "Chinnmalabar". Village names are fictional Kannada-style names checked against real villages nearby so none collide.
+
+## How reports are organized
+
+| Field | Values |
+|---|---|
+| Type | Wildlife sighting · Human–wildlife conflict · Crop damage · Disaster alert |
+| Subject | Animal from the list (wildlife or crop types), crop + animal (crop damage), hazard type (disaster) |
+| Place | Village + zone, or reserve zone; a map point |
+| Severity | Low · Medium · High · Critical |
+| Status | New → Acknowledged → Responding → Resolved |
+| Source | Ranger · Villager call · Camera trap · Alert system |
+| Time | Reported at, last updated |
+
+- **Reports panel:** filter by type, severity, status, village and time range, and group by village, zone or type. Counts appear on each filter.
+- **Map:** pins coloured by type, sized by severity, and clustered when zoomed out. Selecting a pin selects the report, and the reverse works too. Disaster alerts shade their affected zones.
+- **Detail panel:** all fields, a status timeline, and buttons to change status.
+- **Log report:** a form that can pre-fill the place by clicking the map.
+
+## Work breakdown: issues, PRs and merge order
+
+Each feature owns its own folder. Shared types live only in `lib/types.ts`, which lands in PR 2 and is extended only by adding new keys. That keeps parallel PRs from touching the same files.
+
+| # | Issue / PR | Owns | Depends on |
+|---|---|---|---|
+| 1 | Scaffold: Next.js, TypeScript, lint, CI, README, palette tokens | root config, `app/layout.tsx`, `styles/` | none |
+| 2 | Data: Neon schema, `lib/types.ts`, reports API, seed script | `db/`, `lib/`, `app/api/reports/` | 1 |
+| 3 | Satellite map: MapLibre + MapTiler, region framing | `components/map/` | 1 |
+| 4 | Geography: 10 villages, zones, tiger reserve GeoJSON + map layers | `data/geo/`, `components/map/layers/geography.ts` | 3 |
+| 5 | Reports panel: list, filters, grouping, detail, status changes | `components/reports/` | 2 |
+| 6 | Report pins on the map, linked selection | `components/map/layers/reports.ts` | 2, 4 |
+| 7 | Log a report: form with map click to place | `components/report-form/` | 5, 6 |
+| 8 | Wildlife catalog: the 12 species, icons, used in forms and filters | `data/species.ts`, `components/species/` | 2 |
+| 9 | Crop damage: crop types, fields, damage summary per village | `data/crops.ts`, `components/crops/` | 2, 5 |
+| 10 | Disaster alerts: hazard types, zone shading, flash banner | `components/alerts/`, `components/map/layers/alerts.ts` | 4, 5 |
+| 11 | Design pass: phone layout, empty and loading states, accessibility | styles and component polish only | 5–10 |
+| 12 | Launch: Vercel production, demo seed, screenshots in README | config, README | 11 |
+
+**Merge order:** 1 → 2 and 3 in either order → 4 → 5 and 8 in parallel → 6 → 7, 9 and 10 in parallel → 11 → 12. Every PR goes from a branch to `main` with CI passing. Nothing is pushed straight to `main`.
+
+## Definition of done
+
+- The map looks like a real satellite view at every zoom from the whole region down to one village. Labels and overlays sit on real fields and rooftops.
+- All 10 villages, their zones and the reserve's core zone, buffer zone and corridor show on the map.
+- A new report can be logged in under 30 seconds and appears on the map and in the list.
+- Reports can be filtered and grouped as described, and moved through every status.
+- All 12 species, crop damage and the four hazard types work end to end, and a critical alert shows the flash banner.
+- It works at 375 px wide, CI passes and it's live on Vercel.
+
+## Scope freeze
+
+The feature list above is frozen once this doc is approved. New ideas go on the later list.
+
+**Later list:** 3D terrain view, a voice helpline, multiple languages, sign-in for multiple officers, real weather and seismic feeds, SMS alerts.
+
+## Left to the builder
+
+The exact imagery area and zoom bounds, village names, zone shapes, the icon set, pin and cluster styling, the seed report content, the database schema details, and the component structure inside each owned folder.
