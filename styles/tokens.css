@@ -1,0 +1,19 @@
+@theme static {
+  --color-forest-900: #203529;
+  --color-forest-800: #2e4636;
+  --color-forest-700: #3e5845;
+  --color-forest-600: #516d57;
+  --color-forest-500: #658169;
+  --color-forest-400: #829985;
+  --color-forest-300: #a4b7a5;
+  --color-forest-200: #c3d0c1;
+  --color-forest-100: #dde6db;
+  --color-forest-50: #eef3ec;
+
+  --color-page: #f6f7f4;
+  --color-panel: #ffffff;
+  --color-border: #d7ddd5;
+  --color-text: #242c26;
+  --color-muted: #566259;
+  --color-alert: #c63e24;
+}
