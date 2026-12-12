@@ -21,8 +21,8 @@ The old repo (`chinnmalabar-wildlife-dashboard`) is **not** used: no code, data 
 ## Non-goals
 
 - Real-world live data feeds (weather, seismic, forest department). All data is fictional and comes from seed data and the in-app report form.
-- User accounts or sign-in. This is a single-operator demo.
-- 3D terrain, a voice helpline and multiple languages. These go on the later list.
+- Per-person user accounts. Staff share one sign-in (see Staff sign-in).
+- The helpline, 3D terrain and multiple languages. These go on the later list.
 
 ## Anti-goals (a failure even if it works)
 
@@ -76,8 +76,8 @@ You picked A, with the condition that nothing comes from the old repo.
 - **Live simulation:** the demo adds a realistic report or alert on its own every few minutes, so the board looks alive.
 - The old repo gets its PRs and issues closed and is archived.
 
-### Still open
-- **Who can edit on the public URL** (no sign-in): anyone with a nightly reset back to the seed data (my recommendation), a shared passcode for editing, or view-only.
+- **Visitors are view-only.** Only forest department staff log reports and change statuses.
+- **Reports come from helpline calls** that staff log in the dashboard. The helpline itself (phone number, call handling) is out of scope: this build is the dashboard only.
 
 ### My calls (correct any of these)
 - **Stack:** Next.js (App Router) with TypeScript on Vercel, which matches how you already deploy.
@@ -86,6 +86,7 @@ You picked A, with the condition that nothing comes from the old repo.
 - **Data:** Neon Postgres through the Vercel Marketplace. Seed script with about 60 realistic reports over the past 14 days.
 - **Live updates:** the dashboard polls every 10 seconds. No websockets.
 - **Simulator:** a Vercel Schedule calls a private route every 5 minutes. The route adds one weighted-random report: mostly sightings and crop damage, sometimes conflict, and rarely a disaster alert. It also moves a few open reports one status forward.
+- **Staff sign-in:** one shared staff password, stored as an environment variable. Signing in sets a signed, httpOnly cookie. All write API routes check the cookie on the server, so hiding buttons isn't the only protection. Visitors see the same dashboard with the log button and status controls hidden. This is the smallest version that works. Per-person accounts go on the later list.
 - **Flash banner:** shows for any new Critical report, not only disasters. A tiger inside a village is as urgent as a flash flood.
 - **Region name:** a new fictional name, not "Chinnmalabar". Village names are fictional Kannada-style names checked against real villages nearby so none collide.
 
@@ -118,15 +119,16 @@ Each feature owns its own folder. Shared types live only in `lib/types.ts`, whic
 | 4 | Geography: 10 villages, zones, tiger reserve GeoJSON + map layers | `data/geo/`, `components/map/layers/geography.ts` | 3 |
 | 5 | Reports panel: list, filters, grouping, detail, status changes | `components/reports/` | 2 |
 | 6 | Report pins on the map, linked selection | `components/map/layers/reports.ts` | 2, 4 |
-| 7 | Log a report: form with map click to place | `components/report-form/` | 5, 6 |
+| 7 | Log a report (staff only): form with map click to place, source defaults to helpline call | `components/report-form/` | 5, 6, 14 |
 | 8 | Wildlife catalog: the 12 species, icons, used in forms and filters | `data/species.ts`, `components/species/` | 2 |
 | 9 | Crop damage: crop types, fields, damage summary per village | `data/crops.ts`, `components/crops/` | 2, 5 |
 | 10 | Disaster alerts: hazard types, zone shading, flash banner | `components/alerts/`, `components/map/layers/alerts.ts` | 4, 5 |
 | 11 | Live simulator: scheduled route that adds reports and advances statuses | `app/api/simulate/`, `lib/simulate/`, schedule config | 2, 8, 9, 10 |
 | 12 | Design pass: phone layout, empty and loading states, accessibility | styles and component polish only | 5–11 |
 | 13 | Launch: Vercel production, demo seed, screenshots in README | config, README | 12 |
+| 14 | Staff sign-in: shared password, signed cookie, write routes protected, view-only for visitors | `app/staff/`, `lib/auth.ts` | 2 |
 
-**Merge order:** 1 → 2 and 3 in either order → 4 → 5 and 8 in parallel → 6 → 7, 9 and 10 in parallel → 11 → 12 → 13. Every PR goes from a branch to `main` with CI passing. Nothing is pushed straight to `main`.
+**Merge order:** 1 → 2 and 3 in either order → 4 and 14 → 5 and 8 in parallel → 6 → 7, 9 and 10 in parallel → 11 → 12 → 13. Status buttons in PR 5 are built behind the staff check from the start, so 14 merges before 5. Every PR goes from a branch to `main` with CI passing. Nothing is pushed straight to `main`.
 
 ## Definition of done
 
@@ -141,7 +143,7 @@ Each feature owns its own folder. Shared types live only in `lib/types.ts`, whic
 
 The feature list above is frozen once this doc is approved. New ideas go on the later list.
 
-**Later list:** 3D terrain view, a voice helpline, multiple languages, sign-in for multiple officers, real weather and seismic feeds, SMS alerts.
+**Later list:** the helpline (phone number and call intake), 3D terrain view, multiple languages, per-person staff accounts, real weather and seismic feeds, SMS alerts.
 
 ## Left to the builder
 
