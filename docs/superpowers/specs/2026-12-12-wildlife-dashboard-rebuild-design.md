@@ -21,7 +21,7 @@ The old repo (`chinnmalabar-wildlife-dashboard`) is **not** used: no code, data 
 ## Non-goals
 
 - Real-world live data feeds (weather, seismic, forest department). All data is fictional and comes from seed data and the in-app report form.
-- Per-person user accounts. Staff share one sign-in (see Staff sign-in).
+- Public sign-up, roles or permission levels. All staff accounts can do the same things.
 - The helpline, 3D terrain and multiple languages. These go on the later list.
 
 ## Anti-goals (a failure even if it works)
@@ -87,7 +87,7 @@ You picked A, with the condition that nothing comes from the old repo.
 - **Data:** Neon Postgres through the Vercel Marketplace. Seed script with about 60 realistic reports over the past 14 days.
 - **Live updates:** the dashboard polls every 10 seconds. No websockets.
 - **Simulator:** a Vercel Schedule calls a private route every 5 minutes. The route adds one weighted-random report: mostly sightings and crop damage, sometimes conflict, and rarely a disaster alert. It also moves a few open reports one status forward.
-- **Staff sign-in:** one shared staff password, stored as an environment variable. Signing in sets a signed, httpOnly cookie. All write API routes check the cookie on the server, so hiding buttons isn't the only protection. Visitors see the same dashboard with the log button and status controls hidden. This is the smallest version that works. Per-person accounts go on the later list.
+- **Staff sign-in (decided by you):** one account per person, no shared password. Only a handful of accounts (five or fewer), created by you. There's no public sign-up page. All write API routes check the signed-in user on the server, so hiding buttons isn't the only protection. Visitors see the same dashboard with the log button and status controls hidden. Every report and status change records which staff member made it, and the detail panel's timeline shows it. How sign-in is provided (a hosted service, or accounts stored in our own database) is still open.
 - **Flash banner:** shows for any new Critical report, not only disasters. A tiger inside a village is as urgent as a flash flood.
 - **Region name:** a new fictional name, not "Chinnmalabar". Village names are fictional Kannada-style names checked against real villages nearby so none collide.
 
@@ -127,9 +127,13 @@ Each feature owns its own folder. Shared types live only in `lib/types.ts`, whic
 | 11 | Live simulator: scheduled route that adds reports and advances statuses | `app/api/simulate/`, `lib/simulate/`, schedule config | 2, 8, 9, 10 |
 | 12 | Design pass: phone layout, empty and loading states, accessibility | styles and component polish only | 5–11 |
 | 13 | Launch: Vercel production, demo seed, screenshots in README | config, README | 12 |
-| 14 | Staff sign-in: shared password, signed cookie, write routes protected, view-only for visitors | `app/staff/`, `lib/auth.ts` | 2 |
+| 14 | Staff sign-in: per-person accounts, no sign-up, write routes protected, view-only for visitors, staff name on every change | `app/staff/`, `lib/auth.ts` | 2 |
 
 **Merge order:** 1 → 2 and 3 in either order → 4 and 14 → 5 and 8 in parallel → 6 → 7, 9 and 10 in parallel → 11 → 12 → 13. Status buttons in PR 5 are built behind the staff check from the start, so 14 merges before 5. Every PR goes from a branch to `main` with CI passing. Nothing is pushed straight to `main`.
+
+## How it gets built (decided by you)
+
+Claude plans, writes each task's prompt, reviews the diff and checks the result. Codex CLI (`codex exec`) writes the code and runs the tests and builds, one PR-sized task at a time, each on its own branch.
 
 ## Definition of done
 
@@ -144,7 +148,7 @@ Each feature owns its own folder. Shared types live only in `lib/types.ts`, whic
 
 The feature list above is frozen once this doc is approved. New ideas go on the later list.
 
-**Later list:** the helpline (phone number and call intake), 3D terrain view, multiple languages, per-person staff accounts, real weather and seismic feeds, SMS alerts.
+**Later list:** the helpline (phone number and call intake), 3D terrain view, multiple languages, staff roles, real weather and seismic feeds, SMS alerts.
 
 ## Left to the builder
 
