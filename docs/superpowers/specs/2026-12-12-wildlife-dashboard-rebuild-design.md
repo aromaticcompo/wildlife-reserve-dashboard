@@ -33,7 +33,8 @@ The old repo (`chinnmalabar-wildlife-dashboard`) is **not** used: no code, data 
 
 ## Who uses it
 
-A range or village response officer at a desk. They see what's happening across the 10 villages and the reserve, log new reports, and move reports through to resolved. A secondary audience is anyone you demo it to, such as judges or reviewers, who should be impressed in the first 10 seconds.
+- **Forest department staff** (signed in) log reports from helpline calls and move them from new to resolved.
+- **Visitors** (no sign-in) can view everything (the map, reports, filters and alerts) but can't change anything. This includes anyone you demo it to, such as judges or reviewers, who should be impressed in the first 10 seconds.
 
 ## Design direction
 
