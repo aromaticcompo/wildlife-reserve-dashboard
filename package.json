@@ -10,12 +10,16 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:migrate": "tsx --env-file-if-exists=.env.local db/migrate.mts",
+    "db:seed": "tsx --env-file-if-exists=.env.local db/seed.mts"
   },
   "dependencies": {
     "next": "16.5.1",
+    "postgres": "^3.4.11",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -25,6 +29,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

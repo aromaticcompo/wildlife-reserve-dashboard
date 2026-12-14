@@ -1,0 +1,56 @@
+import "server-only";
+import { sql } from "@/lib/db";
+import type { Report, ReportFilters, ReportWithEvents, StatusEvent } from "@/lib/types";
+
+interface ReportRow {
+  id: string; type: Report["type"]; species: Report["species"]; crop: string | null;
+  area_acres: string | null; hazard: Report["hazard"]; affected_zones: string[];
+  village: string | null; zone: string; lng: number; lat: number;
+  severity: Report["severity"]; status: Report["status"]; source: Report["source"];
+  summary: string; reported_at: Date; updated_at: Date;
+  created_by_id: string | null; created_by_name: string | null;
+}
+
+function toReport(r: ReportRow): Report {
+  return {
+    id: r.id, type: r.type, species: r.species, crop: r.crop,
+    areaAcres: r.area_acres === null ? null : Number(r.area_acres),
+    hazard: r.hazard, affectedZones: r.affected_zones, village: r.village, zone: r.zone,
+    lng: r.lng, lat: r.lat, severity: r.severity, status: r.status, source: r.source,
+    summary: r.summary, reportedAt: r.reported_at.toISOString(), updatedAt: r.updated_at.toISOString(),
+    createdBy: r.created_by_id ? { id: r.created_by_id, name: r.created_by_name ?? "" } : null,
+  };
+}
+
+/** Reports matching every given filter, newest first. */
+export async function listReports(f: ReportFilters = {}, limit = 500): Promise<Report[]> {
+  const db = sql();
+  const conds = [
+    f.type?.length ? db`type = any(${f.type}::report_type[])` : null,
+    f.severity?.length ? db`severity = any(${f.severity}::severity[])` : null,
+    f.status?.length ? db`status = any(${f.status}::report_status[])` : null,
+    f.village?.length ? db`village = any(${f.village})` : null,
+    f.since ? db`reported_at >= ${f.since}` : null,
+    f.until ? db`reported_at < ${f.until}` : null,
+  ].filter((c) => c !== null);
+  const where = conds.reduce((acc, c, i) => (i === 0 ? db`where ${c}` : db`${acc} and ${c}`), db``);
+  const rows = await db<ReportRow[]>`
+    select * from reports ${where} order by reported_at desc limit ${limit}`;
+  return rows.map(toReport);
+}
+
+/** One report with its status timeline, or null. */
+export async function getReport(id: string): Promise<ReportWithEvents | null> {
+  const db = sql();
+  const [row] = await db<ReportRow[]>`select * from reports where id = ${id}`;
+  if (!row) return null;
+  const events = await db<{ id: string; status: StatusEvent["status"]; at: Date; by_id: string | null; by_name: string | null; note: string | null }[]>`
+    select id, status, at, by_id, by_name, note from report_events where report_id = ${id} order by at`;
+  return {
+    ...toReport(row),
+    events: events.map((e) => ({
+      id: e.id, reportId: id, status: e.status, at: e.at.toISOString(), note: e.note,
+      by: e.by_id || e.by_name ? { id: e.by_id ?? "", name: e.by_name ?? "" } : null,
+    })),
+  };
+}
