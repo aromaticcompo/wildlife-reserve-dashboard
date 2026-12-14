@@ -12,7 +12,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "db:migrate": "tsx --env-file-if-exists=.env.local db/migrate.mts",
-    "db:seed": "tsx --env-file-if-exists=.env.local db/seed.mts"
+    "db:seed": "tsx --env-file-if-exists=.env.local db/seed.mts",
+    "test": "tsx --conditions=react-server --test \"**/*.test.ts\""
   },
   "dependencies": {
     "next": "16.5.1",
