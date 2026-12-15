@@ -1,5 +1,6 @@
 "use client";
 
+import { isPlacing } from "@/components/report-form/place";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
@@ -70,34 +71,46 @@ function move(map: Map, target: { center: LngLat; zoom: number }) {
   else map.easeTo(target);
 }
 
-export function ReportPins() {
+export function ReportPins({ staff }: { staff: boolean }) {
   const map = useMap();
-  return map ? <Pins map={map} /> : null;
+  return map ? <Pins map={map} staff={staff} /> : null;
 }
 
-function Pins({ map }: { map: Map }) {
+function Pins({ map, staff }: { map: Map; staff: boolean }) {
   const search = useSearchParams();
   const selected = validReportId(search.get("report"));
-  const { snapshot } = useReports<{ reports: Report[] }>("/api/reports", true);
+  const { snapshot, retry } = useReports<{ reports: Report[] }>("/api/reports", true);
   const followed = useRef<string | null>(null);
 
-  useLayoutEffect(() => () => {
-    for (const id of [OUTLINE, RING, PINS, COUNT, CLUSTERS]) {
-      if (map.getLayer(id)) map.removeLayer(id);
-    }
-    for (const id of [SELECTION, PINS]) {
-      if (map.getSource(id)) map.removeSource(id);
-    }
+  // Add pins above GeographyLayer's labels before listeners and data need the sources.
+  useEffect(() => {
+    addLayers(map);
   }, [map]);
 
   useEffect(() => {
-    addLayers(map);
+    window.addEventListener("report-saved", retry);
+    return () => window.removeEventListener("report-saved", retry);
+  }, [retry]);
+
+  useLayoutEffect(() => {
+    return () => {
+      for (const id of [OUTLINE, RING, PINS, COUNT, CLUSTERS]) {
+        if (map.getLayer(id)) map.removeLayer(id);
+      }
+      for (const id of [SELECTION, PINS]) {
+        if (map.getSource(id)) map.removeSource(id);
+      }
+    };
+  }, [map]);
+
+  useEffect(() => {
     const source = map.getSource<GeoJSONSource>(PINS)!;
     const canvas = map.getCanvas();
     const enter = () => { canvas.style.cursor = "pointer"; };
     const leave = () => { canvas.style.cursor = ""; };
     let active = true;
     const click = async (event: MapLayerMouseEvent) => {
+      if (isPlacing(staff)) return;
       const feature = event.features?.[0];
       if (!feature || feature.geometry.type !== "Point") return;
       if (feature.layer.id === PINS) {
@@ -109,7 +122,7 @@ function Pins({ map }: { map: Map }) {
       const [lng, lat] = feature.geometry.coordinates;
       try {
         const zoom = await source.getClusterExpansionZoom(feature.properties.cluster_id);
-        if (active && map.getSource(PINS) === source) move(map, { center: [lng, lat], zoom });
+        if (active && !isPlacing(staff) && map.getSource(PINS) === source) move(map, { center: [lng, lat], zoom });
       } catch {
         // A poll may have replaced the cluster before the worker responded.
       }
@@ -124,13 +137,13 @@ function Pins({ map }: { map: Map }) {
       map.off("mouseleave", REPORT_HIT_LAYERS, leave);
       leave();
     };
-  }, [map]);
+  }, [map, staff]);
 
   useEffect(() => {
     if (!snapshot) return;
     const rows = filterReports(snapshot.data.reports, readFilters(search), snapshot.now);
-    const report = rows.find(row => row.id === selected);
-    map.getSource<GeoJSONSource>(PINS)?.setData(pinFeatures(rows));
+    const report = snapshot.data.reports.find(row => row.id === selected);
+    map.getSource<GeoJSONSource>(PINS)?.setData(pinFeatures(rows, report));
     map.getSource<GeoJSONSource>(SELECTION)?.setData(pinFeatures(report ? [report] : []));
     if (!report) {
       followed.current = null;

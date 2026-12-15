@@ -12,7 +12,8 @@ export const CLUSTER_RADIUS = 36;
 export const CLUSTER_MAX_ZOOM = 13;
 export const PIN_RADIUS = { low: 5, medium: 7, high: 9, critical: 12 };
 
-export function pinFeatures(rows: Report[]) {
+export function pinFeatures(rows: Report[], selected?: Report) {
+  if (selected && !rows.some(row => row.id === selected.id)) rows = [...rows, selected];
   return {
     type: "FeatureCollection" as const,
     features: rows.map(({ id, type, severity, lng, lat }) => ({

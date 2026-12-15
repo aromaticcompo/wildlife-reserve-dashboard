@@ -3,6 +3,7 @@ import Link from "next/link";
 import { currentStaff } from "@/lib/auth";
 import { signOut } from "./sign-in/actions";
 import { ReportPins } from "@/components/map/layers/ReportPins";
+import { PlacePicker } from "@/components/report-form/PlacePicker";
 import { VillagePopup } from "@/components/map/layers/VillagePopup";
 import { ReportsPanel } from "@/components/reports/ReportsPanel";
 import { GeographySummary } from "@/components/map/layers/GeographySummary";
@@ -25,6 +26,15 @@ async function StaffReports() {
   return <ReportsPanel staff={await currentStaff()} />;
 }
 
+async function MapControls() {
+  const staff = !!(await currentStaff());
+  return <>
+    <VillagePopup staff={staff} />
+    <ReportPins staff={staff} />
+    {staff && <PlacePicker />}
+  </>;
+}
+
 export default function Home() {
   return (
     <>
@@ -40,8 +50,7 @@ export default function Home() {
           <SatelliteMap className="absolute inset-0">
             <GeographyLayer />
             <GeographySummary />
-            <VillagePopup />
-            <ReportPins />
+            <Suspense fallback={null}><MapControls /></Suspense>
           </SatelliteMap>
         </main>
         <aside
