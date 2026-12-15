@@ -110,7 +110,7 @@ function Pins({ map }: { map: Map }) {
       const [lng, lat] = feature.geometry.coordinates;
       try {
         const zoom = await source.getClusterExpansionZoom(feature.properties.cluster_id);
-        if (active) move(map, { center: [lng, lat], zoom });
+        if (active && map.getSource(PINS) === source) move(map, { center: [lng, lat], zoom });
       } catch {
         // A poll may have replaced the cluster before the worker responded.
       }
@@ -133,14 +133,17 @@ function Pins({ map }: { map: Map }) {
     const report = rows.find(row => row.id === selected);
     map.getSource<GeoJSONSource>(PINS)?.setData(pinFeatures(rows));
     map.getSource<GeoJSONSource>(SELECTION)?.setData(pinFeatures(report ? [report] : []));
+    if (!report) {
+      followed.current = null;
+      return;
+    }
     if (followed.current === selected) return;
-    followed.current = selected;
-    if (!report) return;
     const center: LngLat = [report.lng, report.lat];
     const { x, y } = map.project(center);
     const { clientWidth: width, clientHeight: height } = map.getContainer();
     const target = revealTarget(center, { x, y, width, height }, map.getZoom());
     if (target) move(map, target);
+    followed.current = selected;
   }, [map, search, selected, snapshot]);
 
   return <Legend map={map} />;
@@ -161,6 +164,10 @@ function Legend({ map }: { map: Map }) {
     map.addControl(control, "top-left");
     return () => { map.removeControl(control); };
   }, [container, map]);
+
+  useEffect(() => {
+    map.resize();
+  }, [map, open]);
 
   return createPortal(
     <div className="border border-border bg-panel text-[13px] text-text">

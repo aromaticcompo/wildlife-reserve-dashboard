@@ -96,7 +96,14 @@ function VillageControls({ map }: { map: Map }) {
       return layers.length > 0 && map.queryRenderedFeatures(event.point, { layers }).length > 0;
     };
     const show = (event: MapLayerMouseEvent) => {
-      if (event.type === "click" && hitsReport(event)) return;
+      if (hitsReport(event)) {
+        // A pin inside a village: let a hover popup close so it doesn't cover the pins.
+        if (event.type === "mousemove") {
+          hovered.current = null;
+          leave();
+        }
+        return;
+      }
       const id = event.features?.[0]?.properties.id;
       if (event.type === "mousemove") {
         hovered.current = id;

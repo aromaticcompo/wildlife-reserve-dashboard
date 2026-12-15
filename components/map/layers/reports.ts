@@ -28,7 +28,7 @@ export function revealTarget(
   { x, y, width, height }: { x: number; y: number; width: number; height: number },
   zoom: number,
 ) {
-  if (zoom > CLUSTER_MAX_ZOOM && x >= 40 && x <= width - 40 && y >= 40 && y <= height - 40) {
+  if (zoom >= CLUSTER_MAX_ZOOM + 1 && x >= 40 && x <= width - 40 && y >= 40 && y <= height - 40) {
     return null;
   }
   return { center, zoom: Math.max(zoom, CLUSTER_MAX_ZOOM + 1) };

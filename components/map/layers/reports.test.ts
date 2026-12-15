@@ -39,7 +39,7 @@ test("off-screen and edge pins recenter without losing zoom", () => {
 });
 
 test("clustered zoom reveals even a centered selection", () => {
-  for (const zoom of [11, 13]) {
+  for (const zoom of [11, 13, 13.5]) {
     assert.deepEqual(revealTarget(center, view, zoom), { center, zoom: 14 });
   }
 });
