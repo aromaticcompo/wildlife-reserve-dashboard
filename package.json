@@ -11,8 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "db:migrate": "tsx --env-file-if-exists=.env.local db/migrate.mts",
-    "db:seed": "tsx --env-file-if-exists=.env.local db/seed.mts",
+    "db:migrate": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/migrate.mts",
+    "db:seed": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/seed.mts",
     "test": "tsx --conditions=react-server --test \"**/*.test.ts\""
   },
   "dependencies": {
