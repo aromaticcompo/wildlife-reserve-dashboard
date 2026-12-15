@@ -1,3 +1,5 @@
+import { SatelliteMap } from "@/components/map";
+
 export default function Home() {
   return (
     <>
@@ -7,8 +9,9 @@ export default function Home() {
         </h1>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
-        <main className="grid h-[60vh] place-items-center text-muted md:order-2 md:h-auto md:flex-1">
-          <h2 className="text-sm font-medium">Map</h2>
+        <main className="relative h-[60vh] md:order-2 md:h-auto md:flex-1">
+          <h2 className="sr-only">Map</h2>
+          <SatelliteMap className="absolute inset-0" />
         </main>
         <aside
           aria-labelledby="reports-heading"
