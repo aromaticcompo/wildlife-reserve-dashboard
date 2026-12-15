@@ -16,7 +16,7 @@ names into map properties.
 From the repository root, run
 
 ```sh
-uv run --with shapely --with pyproj python data/geo/generate.py
+uv run --with shapely==2.2.0 --with pyproj==3.8.0 python data/geo/generate.py
 npm test
 ```
 
@@ -52,7 +52,7 @@ of shared edges, including the corresponding outline. To refresh only the
 embedded copies after editing, run
 
 ```sh
-uv run --with shapely --with pyproj python data/geo/generate.py --embed
+uv run --with shapely==2.2.0 --with pyproj==3.8.0 python data/geo/generate.py --embed
 npm test
 ```
 

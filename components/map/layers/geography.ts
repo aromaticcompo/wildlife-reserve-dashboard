@@ -105,8 +105,12 @@ export function GeographyLayer() {
     return () => {
       map.off("move", avoidControls);
       map.off("resize", avoidControls);
-      for (const { id } of layers.reverse()) map.removeLayer(id);
-      for (const id of [...Object.keys(sources), "geo-labels"]) map.removeSource(id);
+      for (const { id } of layers.reverse()) {
+        if (map.getLayer(id)) map.removeLayer(id);
+      }
+      for (const id of [...Object.keys(sources), "geo-labels"]) {
+        if (map.getSource(id)) map.removeSource(id);
+      }
     };
   }, [map]);
   return null;

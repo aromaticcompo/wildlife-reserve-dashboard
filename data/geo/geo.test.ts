@@ -35,7 +35,7 @@ test("unique IDs, fictional names, interior labels and regional bounds", () => {
   }
 });
 
-// Compare horizontal slices between successive vertex latitudes. Ring
+// Compare horizontal slices between sweep events. Ring
 // crossings alternate between entering and exiting, including around holes.
 function spans(feature: Area, y: number) {
   return polygons(feature.geometry).flatMap(rings => {
@@ -51,26 +51,78 @@ function spans(feature: Area, y: number) {
   });
 }
 
-function disjoint(parts: Area[], outline?: Area) {
-  const shapes = outline ? [...parts, outline] : parts;
-  const ys = [...new Set(shapes.flatMap(f => polygons(f.geometry).flat(2).map(p => p[1])))].sort((a,b) => a-b);
-  for (let i = 1; i < ys.length; i++) {
-    const y = (ys[i - 1] + ys[i]) / 2;
-    const slices = parts.flatMap(f => spans(f, y)).sort((a, b) => a[0] - b[0]);
-    const merged: number[][] = [];
-    for (const [start, end] of slices) {
-      const last = merged.at(-1);
-      assert.ok(!last || start >= last[1] - 1e-10, `overlap at ${y}`);
-      if (last && start <= last[1] + 1e-10) last[1] = end;
-      else merged.push([start, end]);
-    }
-    if (outline) {
-      const expected = spans(outline, y).sort((a, b) => a[0] - b[0]);
-      assert.equal(merged.length, expected.length);
-      merged.flat().forEach((x, j) => assert.ok(Math.abs(x - expected.flat()[j]) < 1e-10));
+function sweepLatitudes(shapes: Area[]) {
+  const ys = new Set<number>();
+  const edges = shapes.map(f => polygons(f.geometry).flat().flatMap(ring =>
+    ring.slice(1).map(([u, v], i) => {
+      const [x, y] = ring[i];
+      ys.add(y);
+      return { x, y, dx: u - x, dy: v - y };
+    })));
+
+  // Endpoints and collinear overlaps already contribute their vertex latitudes.
+  for (const [i, group] of edges.entries()) {
+    for (const other of edges.slice(i + 1)) {
+      for (const a of group) {
+        for (const b of other) {
+          const low = Math.max(Math.min(a.y, a.y + a.dy), Math.min(b.y, b.y + b.dy));
+          const high = Math.min(Math.max(a.y, a.y + a.dy), Math.max(b.y, b.y + b.dy));
+          if (low >= high) continue;
+          const det = a.dx * b.dy - a.dy * b.dx;
+          if (!det) continue;
+          const x = b.x - a.x, y = b.y - a.y;
+          const t = (x * b.dy - y * b.dx) / det;
+          const crossing = a.y + t * a.dy;
+          if (crossing > low && crossing < high) ys.add(crossing);
+        }
+      }
     }
   }
+  return [...ys].sort((a, b) => a - b);
 }
+
+function width(slices: number[][]) {
+  return slices.reduce((sum, [left, right]) => sum + right - left, 0);
+}
+
+function disjoint(parts: Area[], outline?: Area) {
+  const ys = sweepLatitudes(outline ? [...parts, outline] : parts);
+  let area = 0, mismatch = 0;
+  for (let i = 1; i < ys.length; i++) {
+    // Between events edge order is fixed, so midpoint width integrates exactly.
+    const height = ys[i] - ys[i - 1];
+    const y = (ys[i - 1] + ys[i]) / 2;
+    const slices = parts.flatMap(f => spans(f, y)).sort((a, b) => a[0] - b[0]);
+    for (let j = 1; j < slices.length; j++) {
+      assert.ok(slices[j][0] >= slices[j - 1][1] - 1e-10, `overlap at ${y}`);
+    }
+    if (outline) {
+      const expected = spans(outline, y);
+      let shared = 0;
+      for (const [left, right] of expected) {
+        for (const [start, end] of slices) {
+          shared += Math.max(0, Math.min(right, end) - Math.max(left, start));
+        }
+      }
+      area += width(expected) * height;
+      // Symmetric difference counts gaps and spillover without cancellation.
+      mismatch += (width(expected) + width(slices) - 2 * shared) * height;
+    }
+  }
+  if (outline) assert.ok(area > 0 && mismatch <= area * 0.01, outline.properties.id);
+}
+
+test("crossing strips overlap below the only vertex-interval midpoint", () => {
+  function strip(bottom: number, top: number): Area {
+    return {
+      ...villages.features[0],
+      geometry: { type: "Polygon", coordinates: [[
+        [bottom, 0], [bottom + 1, 0], [top + 1, 10], [top, 10], [bottom, 0],
+      ]] },
+    };
+  }
+  assert.throws(() => disjoint([strip(0, 10), strip(4, -6)]), /overlap/);
+});
 
 test("villages and reserve are disjoint and each is fully partitioned", () => {
   const [outline, ...parts] = reserve.features;

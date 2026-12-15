@@ -1,4 +1,9 @@
-"""Regenerate the dashboard geography from trimmed Overpass JSON."""
+"""Regenerate the dashboard geography from trimmed Overpass JSON.
+
+uv run --with shapely==2.2.0 --with pyproj==3.8.0 python data/geo/generate.py
+Append --embed to validate and embed hand-edited collections.
+"""
+from itertools import combinations
 import json
 from pathlib import Path
 import sys
@@ -191,19 +196,66 @@ for f in villages + zones + reserves:
     assert g.is_valid and g.contains(s.Point(f["properties"]["label"])), f["properties"]["id"]
     f["geometry"] = json.loads(s.to_geojson(g), parse_float=lambda x: round(float(x), 6))
 
-# Next and Node do not share a .geojson module loader. Embed the same JSON
-# for synchronous imports by the client and the standalone seed script.
+
+def check_disjoint(shapes):
+    for (a, first), (b, second) in combinations(shapes.items(), 2):
+        if s.relate_pattern(first, second, "T********"):
+            raise ValueError(f"{a} overlaps {b}")
+
+
+def validate(collections, generated):
+    outlines = {}
+    groups = {}
+    for key, originals in generated.items():
+        expected = {f["properties"]["id"]: f["properties"] for f in originals}
+        for feature in collections[key]["features"]:
+            props = feature["properties"]
+            fid = props["id"]
+            original = expected.pop(fid, None)
+            if not original or any(props.get(k) != original[k] for k in ("kind", "village")):
+                raise ValueError(f"{fid}: unexpected or duplicate feature in {key}")
+            try:
+                shape = s.from_geojson(json.dumps(feature["geometry"]))
+                if not isinstance(shape, (s.Polygon, s.MultiPolygon)) or shape.is_empty or not shape.is_valid:
+                    raise ValueError(f"invalid polygon ({s.is_valid_reason(shape)})")
+                if not shape.contains(s.Point(props["label"])):
+                    raise ValueError("label outside polygon")
+            except (KeyError, TypeError, ValueError, s.errors.GEOSException) as error:
+                raise ValueError(f"{fid}: {error}") from error
+            if props["kind"] in ("village", "reserve"):
+                outlines[fid] = shape
+            else:
+                groups.setdefault(props["village"] or "reserve", {})[fid] = shape
+        if expected:
+            raise ValueError(f"{key}: missing {', '.join(expected)}")
+
+    check_disjoint(outlines)
+    for fid, outline in outlines.items():
+        parts = groups[fid]
+        check_disjoint(parts)
+        mismatch = outline.symmetric_difference(s.union_all(list(parts.values())))
+        if mismatch.area > outline.area * 0.01:
+            raise ValueError(f"{fid}: coverage differs by more than 1% ({', '.join(parts)})")
+
+
+# Next and Node do not share a .geojson module loader. Validate the exact
+# collections being embedded before writing any files.
+generated = {"villages": villages, "zones": zones, "reserve": reserves}
+embed = "--embed" in sys.argv
+collections = {
+    key: json.loads((ROOT / f"{key}.geojson").read_text()) if embed
+    else dict(type="FeatureCollection", features=features)
+    for key, features in generated.items()
+}
+validate(collections, generated)
 module = ROOT / "index.ts"
 marker = "// Generated collections"
 header = module.read_text().split(marker)[0]
 exports = []
-for key, features in [("villages", villages), ("zones", zones), ("reserve", reserves)]:
-    data = json.dumps(dict(type="FeatureCollection", features=features), separators=(",", ":"))
-    path = ROOT / f"{key}.geojson"
-    if "--embed" in sys.argv:
-        data = json.dumps(json.loads(path.read_text()), separators=(",", ":"))
-    else:
-        path.write_text(data + "\n")
+for key, collection in collections.items():
+    data = json.dumps(collection, separators=(",", ":"))
+    if not embed:
+        (ROOT / f"{key}.geojson").write_text(data + "\n")
     exports.append(f"  const {key}: Collection = JSON.parse({json.dumps(data)});")
 module.write_text(header + marker + " from generate.py\nfunction collections() {\n"
                   + "\n".join(exports) + "\n  return { villages, zones, reserve };\n}\n")

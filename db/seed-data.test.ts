@@ -83,12 +83,22 @@ test("status history walks the workflow in order and ends at the status", () => 
   }
 });
 
-test("every report lies in its zone, including the first affected zone for alerts", () => {
-  for (const { row } of reports) {
-    if (row.type === "disaster") assert.equal(row.zone, row.affected_zones[0]);
+test("report points sample all 53 zones and disasters use the first affected zone", () => {
+  const counts = new Map<string, number>();
+  let disasters = 0;
+  const batches = [reports, ...Array.from({ length: 40 }, (_, i) => generateSeedReports(NOW, i + 1))];
+  for (const { row } of batches.flat()) {
+    if (row.type === "disaster") {
+      disasters++;
+      assert.equal(row.zone, row.affected_zones[0]);
+    }
     const zone = zoneById(row.zone);
-    assert.ok(zone);
+    assert.ok(zone, row.zone);
     assert.equal(zone.properties.village, row.village);
     assert.ok(inside(zone.geometry, [row.lng, row.lat]), row.zone);
+    counts.set(row.zone, (counts.get(row.zone) ?? 0) + 1);
   }
+  assert.equal(zoneIds.size, 53);
+  for (const id of zoneIds) assert.ok((counts.get(id) ?? 0) >= 3, id);
+  assert.ok(disasters >= 3);
 });

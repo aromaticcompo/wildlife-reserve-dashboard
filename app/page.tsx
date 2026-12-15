@@ -1,3 +1,4 @@
+import { GeographySummary } from "@/components/map/layers/GeographySummary";
 import { GeographyLayer } from "@/components/map/layers/geography";
 import { SatelliteMap } from "@/components/map";
 
@@ -14,6 +15,7 @@ export default function Home() {
           <h2 className="sr-only">Map</h2>
           <SatelliteMap className="absolute inset-0">
             <GeographyLayer />
+            <GeographySummary />
           </SatelliteMap>
         </main>
         <aside
