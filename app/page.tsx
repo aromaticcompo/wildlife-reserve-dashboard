@@ -1,3 +1,4 @@
+import { VillagePopup } from "@/components/map/layers/VillagePopup";
 import { ReportsPanel } from "@/components/reports/ReportsPanel";
 import { GeographySummary } from "@/components/map/layers/GeographySummary";
 import { GeographyLayer } from "@/components/map/layers/geography";
@@ -17,6 +18,7 @@ export default function Home() {
           <SatelliteMap className="absolute inset-0">
             <GeographyLayer />
             <GeographySummary />
+            <VillagePopup />
           </SatelliteMap>
         </main>
         <aside
