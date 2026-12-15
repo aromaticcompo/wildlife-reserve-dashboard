@@ -70,21 +70,23 @@ export default function SatelliteMap({ children, className = "relative" }: Props
         setMap(current);
       });
 
+      const KEY_REFUSED = "The satellite imagery key was refused. Check NEXT_PUBLIC_MAPTILER_KEY.";
+      const UNAVAILABLE = "Satellite imagery is unavailable right now. Try again later.";
       let hasImagery = false;
       current.on("sourcedata", (e) => {
         // TileJSON metadata can arrive before any raster tile succeeds.
         if (cancelled || hasImagery || e.sourceId !== "satellite" || e.tile?.state !== "loaded") return;
         hasImagery = true;
-        setError(null);
+        // Imagery arriving only clears the "unavailable" message; a refused key stays visible.
+        setError((previous) => (previous === UNAVAILABLE ? null : previous));
       });
       current.on("error", (e) => {
-        if (cancelled || hasImagery || !("sourceId" in e) || e.sourceId !== "satellite") return;
+        if (cancelled || !("sourceId" in e) || e.sourceId !== "satellite") return;
         const status = (e.error as { status?: number } | undefined)?.status;
-        if (status === 401 || status === 403) {
-          setError("The satellite imagery key was refused. Check NEXT_PUBLIC_MAPTILER_KEY.");
-        } else {
-          setError((previous) => previous ?? "Satellite imagery is unavailable right now. Try again later.");
-        }
+        // A refused key always wins, even after some (possibly cached) imagery loaded.
+        if (status === 401 || status === 403) setError(KEY_REFUSED);
+        // One failed tile after imagery has loaded is not worth a permanent message.
+        else if (!hasImagery) setError((previous) => previous ?? UNAVAILABLE);
       });
     }).catch(() => {
       if (!cancelled) setError("The satellite map could not start in this browser.");
