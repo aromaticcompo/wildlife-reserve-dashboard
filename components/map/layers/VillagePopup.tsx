@@ -149,6 +149,8 @@ function VillageControls({ map }: { map: Map }) {
       if (!map.queryRenderedFeatures(event.point, { layers: [layer] }).length) setActive(null);
     };
     map.on("move", update);
+    // A still mouse over a moving map has not chosen anything.
+    map.on("movestart", cancelDwell);
     map.on("resize", update);
     map.on("mousemove", layer, show);
     map.on("mouseleave", layer, exit);
@@ -159,6 +161,7 @@ function VillageControls({ map }: { map: Map }) {
       cancelClose();
       canvas.style.cursor = "";
       map.off("move", update);
+      map.off("movestart", cancelDwell);
       map.off("resize", update);
       map.off("mousemove", layer, show);
       map.off("mouseleave", layer, exit);
@@ -190,6 +193,7 @@ function VillageControls({ map }: { map: Map }) {
         }}
         onKeyDown={event => {
           if (expanded && event.key === "Escape") {
+            cancelDwell();
             event.stopPropagation();
             // React and ReportsPanel both listen on document, so stop the later native listener too.
             event.nativeEvent.stopImmediatePropagation();
