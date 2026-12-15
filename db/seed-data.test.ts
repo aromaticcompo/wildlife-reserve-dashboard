@@ -17,11 +17,18 @@ test("is deterministic for the same seed and time", () => {
 });
 
 test("makes the right number of reports inside the window, oldest first", () => {
+  assert.equal(SEED_COUNT, 60);
+  assert.equal(SEED_DAYS, 14);
   assert.equal(reports.length, SEED_COUNT);
   for (const [i, { row }] of reports.entries()) {
     assert.ok(+row.reported_at <= NOW && +row.reported_at >= NOW - SEED_DAYS * 86_400_000);
     if (i) assert.ok(+row.reported_at >= +reports[i - 1].row.reported_at);
   }
+});
+
+test("zone IDs use the shared village suffixes and reserve names", () => {
+  assert.deepEqual(VILLAGE_ZONE_KINDS, ["residential", "farmland", "school-market", "forest-edge", "water"]);
+  assert.deepEqual(RESERVE_ZONES.map(({ id }) => id), ["reserve-core", "reserve-buffer", "reserve-corridor"]);
 });
 
 test("every field uses known values and places", () => {
@@ -33,6 +40,9 @@ test("every field uses known values and places", () => {
     assert.ok(zoneIds.has(row.zone), row.zone);
     for (const z of row.affected_zones) assert.ok(zoneIds.has(z), z);
     if (row.village) assert.ok(row.zone.startsWith(`${row.village}-`));
+    else assert.ok(RESERVE_ZONES.some(({ id }) => id === row.zone));
+    assert.ok(row.lng >= -180 && row.lng <= 180);
+    assert.ok(row.lat >= -90 && row.lat <= 90);
     assert.ok(row.summary.length > 0);
   }
 });
@@ -44,6 +54,8 @@ test("type-specific fields are filled exactly when they should be", () => {
     if (row.species) assert.ok(SPECIES.includes(row.species));
     assert.equal(row.crop !== null, row.type === "crop_damage");
     assert.equal(row.area_acres !== null, row.type === "crop_damage");
+    if (row.area_acres !== null) assert.ok(row.area_acres > 0);
+    if (row.crop !== null) assert.ok(row.crop.length > 0);
     assert.equal(row.hazard !== null, row.type === "disaster");
     if (row.hazard) assert.ok(HAZARDS.includes(row.hazard));
     assert.equal(row.affected_zones.length > 0, row.type === "disaster");

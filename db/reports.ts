@@ -50,7 +50,7 @@ export async function getReport(id: string): Promise<ReportWithEvents | null> {
     ...toReport(row),
     events: events.map((e) => ({
       id: e.id, reportId: id, status: e.status, at: e.at.toISOString(), note: e.note,
-      by: e.by_id || e.by_name ? { id: e.by_id ?? "", name: e.by_name ?? "" } : null,
+      by: e.by_id ? { id: e.by_id, name: e.by_name ?? "" } : null,
     })),
   };
 }

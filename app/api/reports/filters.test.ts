@@ -13,6 +13,9 @@ test("no params gives no filters", () => {
 test("lists take commas, repeats and stray spaces", () => {
   assert.deepEqual(p("type=sighting, conflict&type=disaster").type, ["sighting", "conflict", "disaster"]);
   assert.deepEqual(p("village=malegudda,&village=").village, ["malegudda"]);
+  assert.deepEqual(p("severity=low,high&severity=critical").severity, ["low", "high", "critical"]);
+  assert.deepEqual(p("status=new,responding&status=resolved").status, ["new", "responding", "resolved"]);
+  assert.deepEqual(p("village=malegudda,kerehalli&village=siddanur").village, ["malegudda", "kerehalli", "siddanur"]);
 });
 
 test("unknown enum values are rejected with the allowed list", () => {
@@ -24,12 +27,18 @@ test("unknown enum values are rejected with the allowed list", () => {
 
 test("times are normalised to ISO and bad ones rejected", () => {
   assert.equal(p("since=2026-12-01").since, "2026-12-01T00:00:00.000Z");
-  assert.throws(() => p("until=yesterday"), BadRequest);
+  assert.equal(p("until=2026-12-01T12:34:56%2B05:30").until, "2026-12-01T07:04:56.000Z");
+  assert.equal(p("since=2026-12-01T12:34").since, "2026-12-01T12:34:00.000Z");
+  for (const bad of ["yesterday", "12/01/2026", "2026-02-30", "2026-01-01T99:00Z"]) {
+    assert.throws(() => p(`until=${bad}`), BadRequest);
+  }
 });
 
 test("hours overrides since and must be positive", () => {
   const before = Date.now();
   const since = Date.parse(p("since=2020-01-01&hours=24").since!);
   assert.ok(Math.abs(since - (before - 86_400_000)) < 5_000);
-  for (const bad of ["0", "-3", "abc"]) assert.throws(() => p(`hours=${bad}`), BadRequest);
+  for (const bad of ["0", "-3", "abc", "Infinity", "1e20"]) {
+    assert.throws(() => p(`hours=${bad}`), BadRequest);
+  }
 });

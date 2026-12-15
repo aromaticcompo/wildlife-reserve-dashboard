@@ -5,6 +5,8 @@ import {
 
 export class BadRequest extends Error {}
 
+const ISO_TIME = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
 function list<T extends string>(params: URLSearchParams, key: string, allowed?: readonly T[]): T[] | undefined {
   const raw = params.getAll(key).flatMap((v) => v.split(",")).map((v) => v.trim()).filter(Boolean);
   if (!raw.length) return undefined;
@@ -18,8 +20,11 @@ function list<T extends string>(params: URLSearchParams, key: string, allowed?: 
 function time(params: URLSearchParams, key: string): string | undefined {
   const v = params.get(key);
   if (!v) return undefined;
-  const d = new Date(v);
-  if (Number.isNaN(+d)) throw new BadRequest(`${key} must be an ISO date or time.`);
+  const [, day, offset] = ISO_TIME.exec(v) ?? [];
+  const d = new Date(day && v !== day && !offset ? `${v}Z` : v);
+  if (!day || !Number.isFinite(+d) || new Date(day).toJSON()?.slice(0, 10) !== day) {
+    throw new BadRequest(`${key} must be an ISO date or time.`);
+  }
   return d.toISOString();
 }
 
@@ -33,8 +38,11 @@ export function parseFilters(params: URLSearchParams): ReportFilters {
   const hours = params.get("hours");
   if (hours) {
     const h = Number(hours);
-    if (!(h > 0)) throw new BadRequest("hours must be a positive number.");
-    since = new Date(Date.now() - h * 3_600_000).toISOString();
+    const start = new Date(Date.now() - h * 3_600_000);
+    if (!(h > 0) || !Number.isFinite(+start)) {
+      throw new BadRequest("hours must be a positive number within the supported date range.");
+    }
+    since = start.toISOString();
   }
   return {
     type: list(params, "type", REPORT_TYPES),

@@ -12,9 +12,9 @@ await sql.begin(async (tx) => {
   await tx`delete from reports`;
   for (const { row, events } of reports) {
     const [{ id }] = await tx`insert into reports ${tx(row)} returning id`;
-    for (const [i, e] of events.entries()) {
-      await tx`insert into report_events (report_id, status, at, by_name)
-               values (${id}, ${e.status}, ${e.at}, ${i === 0 ? null : "Seed data"})`;
+    for (const e of events) {
+      await tx`insert into report_events (report_id, status, at)
+               values (${id}, ${e.status}, ${e.at})`;
     }
   }
 });
