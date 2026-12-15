@@ -23,7 +23,7 @@ test("the style is satellite only, with the key escaped", () => {
     satellite: { type: "raster", url: satelliteTilesUrl("a b&c"), tileSize: 512 },
   });
   assert.equal(satelliteTilesUrl("a b&c"), "https://api.maptiler.com/tiles/satellite-v2/tiles.json?key=a%20b%26c");
-  assert.ok(!JSON.stringify(style).includes("glyphs"), "no provider labels");
+  assert.equal(style.glyphs, "https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key=a%20b%26c");
 });
 
 test("desktop zoom respects the pan limits and still shows the padded region", () => {

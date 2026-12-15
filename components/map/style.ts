@@ -12,6 +12,7 @@ export function satelliteTilesUrl(key: string): string {
 export function satelliteStyle(key: string): StyleSpecification {
   return {
     version: 8,
+    glyphs: `https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key=${encodeURIComponent(key)}`,
     sources: {
       satellite: { type: "raster", url: satelliteTilesUrl(key), tileSize: 512 },
     },

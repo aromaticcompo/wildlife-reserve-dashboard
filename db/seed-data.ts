@@ -1,3 +1,4 @@
+import { inside, polygons, zoneById } from "../data/geo";
 // Seed report generator, kept apart from the database so it can be tested.
 import {
   HAZARDS,
@@ -29,7 +30,22 @@ function weighted<T>(pairs: [T, number][]): T {
   for (const [v, w] of pairs) if ((r -= w) < 0) return v;
   return pairs[pairs.length - 1][0];
 }
-const jitter = (d: number) => (rand() - 0.5) * 2 * d;
+
+function placeIn(zone: string): Place {
+  const feature = zoneById(zone);
+  if (!feature) throw new Error(`Unknown zone ${zone}`);
+  const vertices = polygons(feature.geometry).flat(2);
+  const xs = vertices.map(p => p[0]), ys = vertices.map(p => p[1]);
+  const west = Math.min(...xs), south = Math.min(...ys);
+  const width = Math.max(...xs) - west, height = Math.max(...ys) - south;
+  for (let attempt = 0; attempt < 10000; attempt++) {
+    const lng = west + rand() * width, lat = south + rand() * height;
+    if (inside(feature.geometry, [lng, lat])) {
+      return { zone, village: feature.properties.village, lng, lat };
+    }
+  }
+  throw new Error(`Could not sample ${zone}`);
+}
 
 // Which animals turn up where, and how often.
 const SIGHTING_SPECIES: [Species, number][] = [
@@ -64,11 +80,10 @@ interface Place { village: string | null; zone: string; lng: number; lat: number
 function villagePlace(kinds: readonly string[]): Place {
   const v = pick(SEED_VILLAGES);
   const kind = pick(kinds);
-  return { village: v.id, zone: `${v.id}-${kind}`, lng: v.centre[0] + jitter(0.006), lat: v.centre[1] + jitter(0.005) };
+  return placeIn(`${v.id}-${kind}`);
 }
 function reservePlace(): Place {
-  const z = pick(RESERVE_ZONES);
-  return { village: null, zone: z.id, lng: z.centre[0] + jitter(0.02), lat: z.centre[1] + jitter(0.01) };
+  return placeIn(pick(RESERVE_ZONES).id);
 }
 
 export interface SeedRow {
@@ -120,7 +135,7 @@ function makeReport(now: number): SeedRow {
   const severity = weighted<Severity>([["medium", 2], ["high", 3], ["critical", 1]]);
   return {
     ...base, type, species: null, hazard, affected_zones: affected,
-    village: v.id, zone: affected[0], lng: v.centre[0] + jitter(0.004), lat: v.centre[1] + jitter(0.004),
+    ...placeIn(affected[0]),
     severity, source: "alert_system",
     summary: `${HAZARD_NAMES[hazard]} alert for ${v.name}: ${affected.length} zones affected.`,
     status: "new", reported_at: reportedAt,

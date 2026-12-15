@@ -1,3 +1,5 @@
+import { GeographySummary } from "@/components/map/layers/GeographySummary";
+import { GeographyLayer } from "@/components/map/layers/geography";
 import { SatelliteMap } from "@/components/map";
 
 export default function Home() {
@@ -11,7 +13,10 @@ export default function Home() {
       <div className="flex flex-1 flex-col md:flex-row">
         <main className="relative h-[60vh] md:order-2 md:h-auto md:flex-1">
           <h2 className="sr-only">Map</h2>
-          <SatelliteMap className="absolute inset-0" />
+          <SatelliteMap className="absolute inset-0">
+            <GeographyLayer />
+            <GeographySummary />
+          </SatelliteMap>
         </main>
         <aside
           aria-labelledby="reports-heading"
