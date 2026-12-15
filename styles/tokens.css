@@ -16,4 +16,10 @@
   --color-text: #242c26;
   --color-muted: #566259;
   --color-alert: #c63e24;
+
+  /* Report pins on the map, by type. Muted; alert red stays for flash alerts. */
+  --color-pin-sighting: #e8d6a8;
+  --color-pin-conflict: #d9814f;
+  --color-pin-crop-damage: #c39a35;
+  --color-pin-disaster: #7d93b5;
 }

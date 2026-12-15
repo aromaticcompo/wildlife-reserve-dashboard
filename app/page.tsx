@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { currentStaff } from "@/lib/auth";
 import { signOut } from "./sign-in/actions";
+import { ReportPins } from "@/components/map/layers/ReportPins";
 import { VillagePopup } from "@/components/map/layers/VillagePopup";
 import { ReportsPanel } from "@/components/reports/ReportsPanel";
 import { GeographySummary } from "@/components/map/layers/GeographySummary";
@@ -40,6 +41,7 @@ export default function Home() {
             <GeographyLayer />
             <GeographySummary />
             <VillagePopup />
+            <ReportPins />
           </SatelliteMap>
         </main>
         <aside

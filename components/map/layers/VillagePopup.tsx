@@ -10,7 +10,10 @@ import { useReports } from "@/components/reports/useReports";
 import { replaceQuery } from "@/components/reports/useSelectedReport";
 import { useMap } from "../context";
 import { TOP_GEOGRAPHY_LAYER } from "./geography";
+import { REPORT_HIT_LAYERS } from "./reports";
 import { popupMaxHeight, popupPlacement, reportHref, villageHref, villageSummary } from "./villagePopup";
+
+export const HOVER_DELAY = 500;
 
 const layer = "village-hit-areas";
 const linkStyle = "block min-h-11 border-t border-border px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest-900";
@@ -36,6 +39,8 @@ function VillageControls({ map }: { map: Map }) {
   const { snapshot, failed } = useReports<{ reports: Report[] }>("/api/reports", true);
   const [active, setActive] = useState<string | null>(null);
   const [view, setView] = useState(() => positions(map));
+  const activeId = useRef(active);
+  const dwell = useRef<number | undefined>(undefined);
   const timer = useRef<number | undefined>(undefined);
   const dialog = useRef<HTMLDivElement>(null);
 
@@ -44,6 +49,7 @@ function VillageControls({ map }: { map: Map }) {
   const [labelWidth, setLabelWidth] = useState(0);
 
   useLayoutEffect(() => {
+    activeId.current = active;
     const element = dialog.current;
     if (!element) return;
     const button = element.previousElementSibling as HTMLButtonElement;
@@ -58,13 +64,19 @@ function VillageControls({ map }: { map: Map }) {
     return () => observer.disconnect();
   }, [active]);
 
+  function cancelDwell() {
+    window.clearTimeout(dwell.current);
+  }
+
   function cancelClose() {
     window.clearTimeout(timer.current);
+    timer.current = undefined;
   }
 
   const leave = useCallback(() => {
-    cancelClose();
+    if (timer.current !== undefined) return;
     timer.current = window.setTimeout(() => {
+      timer.current = undefined;
       if (!dialog.current?.parentElement?.matches(":hover, :focus-within")) setActive(null);
     }, 200);
   }, []);
@@ -90,35 +102,66 @@ function VillageControls({ map }: { map: Map }) {
       setView(next);
       setActive(id => labelVisible(id, next) ? id : null);
     };
+    const hitsReport = (event: MapMouseEvent) => {
+      const layers = REPORT_HIT_LAYERS.filter(id => map.getLayer(id));
+      return layers.length > 0 && map.queryRenderedFeatures(event.point, { layers }).length > 0;
+    };
     const show = (event: MapLayerMouseEvent) => {
+      cancelDwell();
+      if (hitsReport(event)) {
+        // A pin inside a village: let a hover popup close so it doesn't cover the pins.
+        if (event.type === "mousemove") {
+          hovered.current = null;
+          if (activeId.current) leave();
+        }
+        return;
+      }
       const id = event.features?.[0]?.properties.id;
       if (event.type === "mousemove") {
         hovered.current = id;
+        if (activeId.current === id) cancelClose();
+        else if (activeId.current) leave();
         if (dialog.current?.contains(document.activeElement)) return;
       }
       if (!labelVisible(id, currentView)) return;
-      cancelClose();
       canvas.style.cursor = "pointer";
+      if (event.type === "mousemove") {
+        if (activeId.current === id) return;
+        dwell.current = window.setTimeout(() => {
+          if (!labelVisible(id, currentView) || dialog.current?.contains(document.activeElement)) return;
+          cancelClose();
+          setActive(id);
+        }, HOVER_DELAY);
+        return;
+      }
+      cancelClose();
       setActive(id);
     };
     const exit = () => {
+      cancelDwell();
       hovered.current = null;
       canvas.style.cursor = "";
       leave();
     };
     const outside = (event: MapMouseEvent) => {
+      cancelDwell();
+      if (hitsReport(event)) return;
       if (!map.queryRenderedFeatures(event.point, { layers: [layer] }).length) setActive(null);
     };
     map.on("move", update);
+    // A still mouse over a moving map has not chosen anything.
+    map.on("movestart", cancelDwell);
     map.on("resize", update);
     map.on("mousemove", layer, show);
     map.on("mouseleave", layer, exit);
     map.on("click", layer, show);
     map.on("click", outside);
     return () => {
+      cancelDwell();
       cancelClose();
       canvas.style.cursor = "";
       map.off("move", update);
+      map.off("movestart", cancelDwell);
       map.off("resize", update);
       map.off("mousemove", layer, show);
       map.off("mouseleave", layer, exit);
@@ -150,6 +193,7 @@ function VillageControls({ map }: { map: Map }) {
         }}
         onKeyDown={event => {
           if (expanded && event.key === "Escape") {
+            cancelDwell();
             event.stopPropagation();
             // React and ReportsPanel both listen on document, so stop the later native listener too.
             event.nativeEvent.stopImmediatePropagation();
@@ -171,6 +215,7 @@ function VillageControls({ map }: { map: Map }) {
             }
           }}
           onClick={() => {
+            cancelDwell();
             cancelClose();
             setActive(id);
           }}
