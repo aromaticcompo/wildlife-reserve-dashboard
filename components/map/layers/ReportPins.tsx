@@ -82,13 +82,17 @@ function Pins({ map, staff }: { map: Map; staff: boolean }) {
   const { snapshot, retry } = useReports<{ reports: Report[] }>("/api/reports", true);
   const followed = useRef<string | null>(null);
 
+  // Add pins above GeographyLayer's labels before listeners and data need the sources.
+  useEffect(() => {
+    addLayers(map);
+  }, [map]);
+
   useEffect(() => {
     window.addEventListener("report-saved", retry);
     return () => window.removeEventListener("report-saved", retry);
   }, [retry]);
 
   useLayoutEffect(() => {
-    addLayers(map);
     return () => {
       for (const id of [OUTLINE, RING, PINS, COUNT, CLUSTERS]) {
         if (map.getLayer(id)) map.removeLayer(id);
