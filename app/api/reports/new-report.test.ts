@@ -33,6 +33,11 @@ test("rejects invalid enums, points, summary and unrelated fields", () => {
     assert.throws(() => parseNewReport({ ...sighting, ...patch }), BadRequest);
 });
 
+test("crop damage rounds decimal acres to the nearest hundredth", () => {
+  for (const [areaAcres, expected] of [[10.075, 10.08], [1.005, 1.01], [0.1 + 0.2, 0.3], [0.005, 0.01]])
+    assert.equal(parseNewReport({ ...damage, areaAcres }).areaAcres, expected);
+});
+
 test("crop damage requires animal, crop and a positive bounded area", () => {
   for (const areaAcres of [undefined, null, "1", NaN, 0, -1, 0.001, 9999.01])
     assert.throws(() => parseNewReport({ ...damage, areaAcres }), BadRequest);

@@ -36,6 +36,12 @@ test("logging, placing, saving and cancelling keep filters", () => {
   assert.deepEqual(readPoint(at), [1.234568, -2]);
   assert.equal(doneHref(at.toString()).toString(), "hours=24&type=conflict");
   assert.equal(doneHref(at.toString(), "new").toString(), "hours=24&type=conflict&report=new");
-  for (const value of ["", "1", "1,", ",2", "1,2,3", "NaN,1", "1,Infinity", " ,2", "1,2x"])
+});
+
+test("URL points must fit geographic bounds but can fall outside every zone", () => {
+  assert.deepEqual(readPoint("?at=0,0"), [0, 0]);
+  assert.deepEqual(readPoint("?at=-180,90"), [-180, 90]);
+  assert.deepEqual(readPoint("?at=" + "0".repeat(62) + ",0"), [0, 0]);
+  for (const value of ["0".repeat(63) + ",0", "181,0", "0,-91", "", "1", "1,", ",2", "1,2,3", "NaN,1", "1,Infinity", " ,2", "1,2x"])
     assert.equal(readPoint("?at=" + value), null);
 });

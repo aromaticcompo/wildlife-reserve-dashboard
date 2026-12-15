@@ -36,7 +36,7 @@ export function parseNewReport(body: unknown) {
     const area = data.areaAcres;
     if (typeof area !== "number" || !Number.isFinite(area) || area <= 0 || area > 9999)
       throw new BadRequest("Enter an area above zero and up to 9999 acres.");
-    areaAcres = Math.round((area + Number.EPSILON) * 100) / 100;
+    areaAcres = Math.round(Number(area + "e2")) / 100;
     if (!areaAcres) throw new BadRequest("Area must round to at least 0.01 acres.");
   }
   let affectedZones: string[] = [];

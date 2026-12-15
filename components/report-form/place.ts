@@ -49,8 +49,12 @@ export function doneHref(search: string, newId?: string) {
 }
 
 export function readPoint(search: string | URLSearchParams): LngLat | null {
-  const parts = new URLSearchParams(search).get("at")?.split(",");
-  if (parts?.length !== 2 || parts.some(s => !/^-?\d+(\.\d+)?$/.test(s))) return null;
+  const at = new URLSearchParams(search).get("at");
+  if (!at || at.length > 64) return null;
+  const parts = at.split(",");
+  if (parts.length !== 2 || parts.some(s => !/^-?\d+(\.\d+)?$/.test(s))) return null;
   const [lng, lat] = parts.map(Number);
-  return Number.isFinite(lng) && Number.isFinite(lat) ? [lng, lat] : null;
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  if (Math.abs(lng) > 180 || Math.abs(lat) > 90) return null;
+  return [lng, lat];
 }
