@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { Report, ReportWithEvents } from "@/lib/types";
 import {
   coordinates, counts, facets, filterReports, groupReports, groups, labels, optionLabel, options,
-  place, reportSummary, ranges, readFilters, relativeTime, subject, writeFilters, type Filters,
+  place, reportSummary, ranges, readFilters, relativeTime, subject, applyFilterChange, rangeCounts, type FilterChange, type Filters,
 } from "./helpers";
 import { useReports } from "./useReports";
 import { replaceQuery, useSelectedReport } from "./useSelectedReport";
@@ -33,7 +33,7 @@ function absolute(iso: string) {
 }
 
 function Detail({ id, close }: { id: string; close: () => void }) {
-  const { snapshot, failed, retry } = useReports<{ report: ReportWithEvents }>("/api/reports/" + encodeURIComponent(id));
+  const { snapshot, failed, notFound, retry } = useReports<{ report: ReportWithEvents }>("/api/reports/" + encodeURIComponent(id));
   const row = snapshot?.data.report;
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -49,7 +49,7 @@ function Detail({ id, close }: { id: string; close: () => void }) {
 
   return <section className={styles.detail} aria-label="Report details">
     <button ref={back} onClick={close}>Back to reports</button>
-    {failed ? <Failure retry={retry} /> : !row ? <Skeleton /> : <>
+    {notFound ? <p role="alert">Report not found</p> : failed ? <Failure retry={retry} /> : !row ? <Skeleton /> : <>
       <p className="mt-3 text-muted">{labels[row.type]}</p>
       <h3 className="mb-1 text-lg font-semibold">{subject(row)}</h3>
       <p className="mb-3">{place(row.zone)}</p>
@@ -80,26 +80,27 @@ function Detail({ id, close }: { id: string; close: () => void }) {
 
 type ListData = { reports: Report[] };
 
-function FilterControls({ rows, filters, update }: {
-  rows: Report[]; filters: Filters; update: (next: Filters) => void;
+function FilterControls({ snapshot, filters, update }: {
+  snapshot?: { data: ListData; now: number }; filters: Filters; update: (change: FilterChange) => void;
 }) {
+  const times = snapshot && rangeCounts(snapshot.data.reports, filters, snapshot.now);
   return <div className="border-b border-border py-2">
     <label className="flex items-center justify-between">Time range
-      <select value={filters.hours} onChange={e => update({ ...filters, hours: e.target.value as Filters["hours"] })}>
+      <select value={filters.hours} onChange={e => update({ key: "hours", value: e.target.value as Filters["hours"] })}>
         {Object.entries(ranges).map(([hours, name]) =>
-          <option key={hours} value={hours}>{name}</option>)}
+          <option key={hours} value={hours}>{name} ({times?.[hours] ?? "unavailable"})</option>)}
       </select>
     </label>
     {facets.map(key => {
-      const totals = counts(rows, filters, key);
+      const totals = snapshot && counts(snapshot.data.reports, filters, key, snapshot.now);
       const selected = filters[key];
       return <details key={key}>
         <summary>{key[0].toUpperCase() + key.slice(1)}{selected.length > 0 && " (" + selected.length + ")"}</summary>
         {options[key].map(value => <label key={value} className="flex cursor-pointer items-center gap-2">
           <input type="checkbox" checked={selected.includes(value)} onChange={e => update({
-            ...filters, [key]: e.target.checked ? [...selected, value] : selected.filter(item => item !== value),
+            key, value, checked: e.target.checked,
           })} />
-          {optionLabel(value)} <span className="ml-auto text-muted">{totals.get(value) ?? 0}</span>
+          {optionLabel(value)} <span className="ml-auto text-muted">{totals ? totals.get(value) ?? 0 : "unavailable"}</span>
         </label>)}
       </details>;
     })}
@@ -113,31 +114,36 @@ function Panel() {
   const [group, setGroup] = useState<keyof typeof groups>("none");
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const url = "/api/reports" + (filters.hours === "all" ? "" : "?hours=" + filters.hours);
-  const { snapshot, failed, retry } = useReports<ListData>(url, true);
-  const rows = snapshot?.data.reports;
-  const matches = rows && filterReports(rows, filters);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  const { snapshot, failed, retry } = useReports<ListData>("/api/reports", true);
+  const matches = snapshot && filterReports(snapshot.data.reports, filters, snapshot.now);
   const active = filters.hours !== "168" || facets.some(key => filters[key].length);
-  const update = (next: Filters) => replaceQuery(writeFilters(query, next));
-  const clear = <button onClick={() => update(readFilters(new URLSearchParams()))}>Clear filters</button>;
+  const update = (change: FilterChange) => replaceQuery(applyFilterChange(window.location.search, change));
+  const clear = <button onClick={() => update({ key: "clear" })}>Clear filters</button>;
 
   useEffect(() => {
-    if (!reportId) trigger.current?.focus();
+    if (!reportId && wasOpen.current) {
+      const target = trigger.current?.isConnected ? trigger.current : toggle.current;
+      (target ?? document.getElementById("reports-heading"))?.focus();
+      trigger.current = null;
+    }
+    wasOpen.current = !!reportId;
   }, [reportId]);
 
   return <div className={styles.panel}>
     <div className={styles.list} inert={!!reportId}>
       <div className="flex items-center justify-between gap-2">
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide filters" : "Show filters"}</button>
+        <button ref={toggle} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide filters" : "Show filters"}</button>
         <label>Group by <select value={group} onChange={e => setGroup(e.target.value as keyof typeof groups)}>
           {Object.entries(groups).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select></label>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-muted">
-        <span>{matches ? reportSummary(matches.length, filters.hours) : ranges[filters.hours]}</span>
+        <span role="status" aria-atomic="true">{matches ? reportSummary(matches.length, filters.hours) : ranges[filters.hours]}</span>
         {active && matches?.length !== 0 && clear}
       </div>
-      {open && rows && snapshot && <FilterControls rows={rows} filters={filters} update={update} />}
+      {open && <FilterControls snapshot={snapshot} filters={filters} update={update} />}
       {failed && <Failure retry={retry} />}
       {!snapshot && !failed && <Skeleton />}
       {matches?.length === 0 && <div className="py-6">

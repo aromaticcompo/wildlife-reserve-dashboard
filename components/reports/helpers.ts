@@ -93,16 +93,46 @@ export function writeFilters(query: URLSearchParams, filters: Filters) {
   return next;
 }
 
-// The API already applied the selected time range.
-export function filterReports(rows: Report[], filters: Filters, except?: Facet) {
-  return rows.filter(row => facets.every(key =>
+// Match the private UUID check in app/api/reports/[id]/route.ts.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function validReportId(id: string | null) {
+  return id && UUID.test(id) ? id : null;
+}
+
+export type FilterChange = { key: Facet; value: string; checked: boolean }
+  | { key: "hours"; value: Filters["hours"] } | { key: "clear" };
+
+export function applyFilterChange(search: string, change: FilterChange) {
+  const query = new URLSearchParams(search);
+  const filters = readFilters(query);
+  if (change.key === "clear") return writeFilters(query, readFilters(new URLSearchParams()));
+  if (change.key === "hours") filters.hours = change.value;
+  else {
+    const selected = new Set(filters[change.key]);
+    if (change.checked) selected.add(change.value);
+    else selected.delete(change.value);
+    filters[change.key] = [...selected];
+  }
+  return writeFilters(query, filters);
+}
+
+export function filterReports(rows: Report[], filters: Filters, now: number, except?: Facet) {
+  const cutoff = filters.hours === "all" ? -Infinity : now - Number(filters.hours) * 3600000;
+  return rows.filter(row => Date.parse(row.reportedAt) >= cutoff && facets.every(key =>
     key === except || !filters[key].length || filters[key].includes(row[key] ?? "reserve")
   ));
 }
 
-export function counts(rows: Report[], filters: Filters, key: Facet) {
+export function rangeCounts(rows: Report[], filters: Filters, now: number) {
+  return Object.fromEntries((Object.keys(ranges) as Filters["hours"][]).map(hours =>
+    [hours, filterReports(rows, { ...filters, hours }, now).length]
+  ));
+}
+
+export function counts(rows: Report[], filters: Filters, key: Facet, now: number) {
   const result = new Map<string, number>();
-  for (const row of filterReports(rows, filters, key)) {
+  for (const row of filterReports(rows, filters, now, key)) {
     const value = row[key] ?? "reserve";
     result.set(value, (result.get(value) ?? 0) + 1);
   }

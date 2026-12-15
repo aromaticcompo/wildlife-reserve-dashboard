@@ -1,5 +1,6 @@
 "use client";
 
+import { validReportId } from "./helpers";
 import { useSearchParams } from "next/navigation";
 
 export function replaceQuery(query: URLSearchParams) {
@@ -9,7 +10,7 @@ export function replaceQuery(query: URLSearchParams) {
 }
 
 export function useSelectedReport() {
-  const reportId = useSearchParams().get("report");
+  const reportId = validReportId(useSearchParams().get("report"));
   function selectReport(id: string | null) {
     const query = new URLSearchParams(window.location.search);
     if (id) query.set("report", id);

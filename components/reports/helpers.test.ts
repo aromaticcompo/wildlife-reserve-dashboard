@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Report } from "@/lib/types";
 import {
-  coordinates, counts, cropLabel, filterReports, groupReports, labels, place, reportSummary, readFilters,
+  applyFilterChange, rangeCounts, validReportId, coordinates, counts, cropLabel, filterReports, groupReports, labels, place, reportSummary, readFilters,
   relativeTime, subject, writeFilters,
 } from "./helpers";
 
@@ -23,16 +23,16 @@ const rows: Report[] = [
 const read = (query: string) => readFilters(new URLSearchParams(query));
 
 test("multiple choices are alternatives within a filter and intersect across filters", () => {
-  assert.deepEqual(filterReports(rows, read("severity=high,low&status=new&village=malegudda")), rows.slice(0, 2));
-  assert.deepEqual(filterReports(rows, read("village=reserve")), rows.slice(2));
+  assert.deepEqual(filterReports(rows, read("severity=high,low&status=new&village=malegudda"), now), rows.slice(0, 2));
+  assert.deepEqual(filterReports(rows, read("hours=all&village=reserve"), now), rows.slice(2));
 });
 
 test("option totals ignore their own filter and respect the others", () => {
-  const filters = read("severity=high&status=new");
-  assert.deepEqual([...counts(rows, filters, "severity")], [["high", 2], ["low", 1]]);
-  assert.deepEqual([...counts(rows, filters, "status")], [["new", 2], ["resolved", 1]]);
-  assert.deepEqual([...counts(rows, filters, "village")], [["malegudda", 1], ["reserve", 1]]);
-  assert.deepEqual([...counts(rows, filters, "type")], [["sighting", 2]]);
+  const filters = read("hours=all&severity=high&status=new");
+  assert.deepEqual([...counts(rows, filters, "severity", now)], [["high", 2], ["low", 1]]);
+  assert.deepEqual([...counts(rows, filters, "status", now)], [["new", 2], ["resolved", 1]]);
+  assert.deepEqual([...counts(rows, filters, "village", now)], [["malegudda", 1], ["reserve", 1]]);
+  assert.deepEqual([...counts(rows, filters, "type", now)], [["sighting", 2]]);
 });
 
 test("list summaries use the selected period and singular or plural", () => {
@@ -82,4 +82,35 @@ test("subjects and geography use human labels", () => {
 test("relative time changes units at minute, hour and day boundaries", () => {
   assert.deepEqual([0, 12, 60, 1440, 2880].map(m => relativeTime(ago(m), now)),
     ["Just now", "12 min ago", "1 h ago", "1 day ago", "2 days ago"]);
+});
+
+test("each cutoff includes the boundary and excludes the preceding millisecond", () => {
+  for (const hours of [24, 168, 720]) {
+    const boundary = [1, 0, -1].map(offset => ({
+      ...first, reportedAt: new Date(now - hours * 3600000 + offset).toISOString(),
+    }));
+    assert.deepEqual(filterReports(boundary, read("hours=" + hours), now), boundary.slice(0, 2));
+  }
+});
+
+test("ranges ignore selected hours but respect other facets, and facets respect hours", () => {
+  const filters = read("hours=24&severity=high&status=new");
+  assert.deepEqual(rangeCounts(rows, filters, now), { 24: 1, 168: 1, 720: 2, all: 2 });
+  assert.deepEqual([...counts(rows, filters, "severity", now)], [["high", 1], ["low", 1]]);
+});
+
+test("rapid changes merge with the latest search, including same-facet choices", () => {
+  const one = applyFilterChange("?map=on", { key: "severity", value: "high", checked: true });
+  const two = applyFilterChange(one.toString(), { key: "severity", value: "low", checked: true });
+  const three = applyFilterChange(two.toString(), { key: "hours", value: "24" });
+  assert.deepEqual(readFilters(three), read("severity=high,low&hours=24"));
+  assert.equal(three.get("map"), "on");
+});
+
+test("only UUIDs open a report", () => {
+  const id = "ABCDEF01-2345-6789-abcd-ef0123456789";
+  assert.equal(validReportId(id), id);
+  for (const invalid of [null, "", ".", "..", "123", id + "/", id.slice(1), "z" + id.slice(1)]) {
+    assert.equal(validReportId(invalid), null);
+  }
 });

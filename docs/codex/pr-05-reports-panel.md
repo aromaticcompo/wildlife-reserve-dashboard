@@ -23,7 +23,7 @@ No new npm dependencies. No changes to `lib/types.ts`, the API or the database.
 
 ## Data
 
-- `GET /api/reports` returns `{ reports: Report[] }` (newest first, see `db/reports.ts`). Fetch it with the time-range filter only (`hours=` or `since=`), and do the type, severity, status and village filtering and the counts in the browser: there are tens to a few hundred reports.
+- `GET /api/reports` returns `{ reports: Report[] }` (newest first, see `db/reports.ts`). Fetch all reports once per poll without query parameters. Apply all filters and count every option in the browser. Revisit client-side filtering when the dataset grows past a few thousand rows.
 - `GET /api/reports/:id` returns one `ReportWithEvents` (the status timeline). Fetch it when a report is selected.
 - Live updates: poll the list every 10 seconds while the tab is visible (pause when hidden). Keep the selection and filters across polls; don't flash or jump the list.
 - Names: village names and zone labels come from `data/geo` (`VILLAGES`, zone `name`/`kind`), never raw ids in the UI. Human labels for types, severities, statuses, sources, species and hazards live in one helper file in `components/reports/` (e.g. "Human–wildlife conflict", "Asian elephant", "Flash flood", "Villager call").
