@@ -10,7 +10,6 @@ import { useReports } from "@/components/reports/useReports";
 import { replaceQuery } from "@/components/reports/useSelectedReport";
 import { useMap } from "../context";
 import type { LngLat } from "../region";
-import { TOP_GEOGRAPHY_LAYER } from "./geography";
 import { reportHref } from "./villagePopup";
 import {
   CLUSTERS, CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, COUNT, OUTLINE, PINS, PIN_RADIUS,
@@ -37,7 +36,7 @@ function addLayers(map: Map) {
       "circle-color": forest, "circle-stroke-color": panel, "circle-stroke-width": 1.5,
       "circle-radius": ["step", ["get", "point_count"], 14, 10, 18, 30, 22],
     },
-  }, TOP_GEOGRAPHY_LAYER);
+  });
   map.addLayer({
     id: COUNT, source: PINS, type: "symbol", filter: ["has", "point_count"],
     layout: {
@@ -45,7 +44,7 @@ function addLayers(map: Map) {
       "text-size": 12, "text-allow-overlap": true, "text-ignore-placement": true,
     },
     paint: { "text-color": panel },
-  }, TOP_GEOGRAPHY_LAYER);
+  });
   map.addLayer({
     id: PINS, source: PINS, type: "circle", filter: ["!", ["has", "point_count"]],
     paint: {
@@ -54,7 +53,7 @@ function addLayers(map: Map) {
         "crop_damage", color(pinColor("crop_damage")), "disaster", color(pinColor("disaster")), forest],
       "circle-radius": ["get", "radius"], "circle-stroke-width": 1, "circle-stroke-color": forest,
     },
-  }, TOP_GEOGRAPHY_LAYER);
+  });
   for (const [id, offset, width, stroke] of [[RING, 4, 2.5, panel], [OUTLINE, 6, 1, forest]] as const) {
     map.addLayer({
       id, source: SELECTION, type: "circle",
@@ -62,7 +61,7 @@ function addLayers(map: Map) {
         "circle-radius": ["+", ["get", "radius"], offset], "circle-opacity": 0,
         "circle-stroke-width": width, "circle-stroke-color": stroke, "circle-stroke-opacity": 1,
       },
-    }, TOP_GEOGRAPHY_LAYER);
+    });
   }
 }
 

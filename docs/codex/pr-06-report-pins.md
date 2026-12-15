@@ -17,11 +17,11 @@ Ships: one pin per report on the satellite map, coloured by type and sized by se
 | `components/map/layers/reports.ts` (new) | Pure helpers: the pin GeoJSON, radius by severity, layer ids, the "should the map move" decision. No React, no MapLibre import except types. |
 | `components/map/layers/ReportPins.tsx` (new) | The layer: source, pin/cluster/ring layers, click handlers, selection follow, legend. Rendered as a child of `<SatelliteMap>`, gets the map from `useMap()`. |
 | `components/map/layers/reports.test.ts` (new) | Node test runner tests for the helpers. |
-| `components/map/layers/VillagePopup.tsx` | One allowed change: its two click handlers ignore clicks that land on a pin or cluster (see Behaviour). Nothing else. |
+| `components/map/layers/VillagePopup.tsx` | Both click handlers ignore pins and clusters. Hover opens the popup after a 500 ms delay on bare village ground. |
 | `app/page.tsx` | One allowed change: add `<ReportPins />` after `<VillagePopup />`. |
 | `styles/tokens.css` | Already done, do not change: `--color-pin-sighting`, `--color-pin-conflict`, `--color-pin-crop-damage`, `--color-pin-disaster`. |
 
-Read-only reuse, do not edit: `components/reports/helpers.ts` (`readFilters`, `filterReports`, `labels`, `validReportId`), `components/reports/useReports.ts`, `components/reports/useSelectedReport.ts` (`replaceQuery`), `components/map/layers/villagePopup.ts` (`reportHref`), `components/map/layers/geography.ts` (`TOP_GEOGRAPHY_LAYER`), `components/map/region.ts`. No new npm dependencies; no changes to `lib/`, the API, the database or `components/reports/`.
+Read-only reuse, do not edit: `components/reports/helpers.ts` (`readFilters`, `filterReports`, `labels`, `validReportId`), `components/reports/useReports.ts`, `components/reports/useSelectedReport.ts` (`replaceQuery`), `components/map/layers/villagePopup.ts` (`reportHref`), `components/map/region.ts`. No new npm dependencies; no changes to `lib/`, the API, the database or `components/reports/`.
 
 ## Data
 
@@ -35,13 +35,14 @@ Read-only reuse, do not edit: `components/reports/helpers.ts` (`readFilters`, `f
 ## Behaviour
 
 - **Source:** one geojson source `report-pins` with `cluster: true`, `clusterRadius: 36`, `clusterMaxZoom: 13` (export these as constants). Update it with `setData` when the filtered rows change; do not remove and re-add layers on every poll.
-- **Layers, bottom to top**, all inserted before `TOP_GEOGRAPHY_LAYER` so village labels stay readable, and added after the village hit layer (render order in `page.tsx` takes care of that):
+- **Layers, bottom to top**, added on top of the map labels so village names do not hide nearby pins (user decision, 2026-12-15):
   1. `report-clusters`: circles, fill `--color-forest-900`, 1.5 px `--color-panel` stroke, radius 14 / 18 / 22 for counts under 10 / under 30 / 30 and up.
   2. `report-cluster-count`: the count, `Noto Sans Regular` (the only font the style has), 12 px, `--color-panel`.
   3. `report-pins`: unclustered points, fill from the four pin tokens by `type` (a `match` expression), radius from the `radius` property, 1 px `--color-forest-900` stroke.
   4. `report-pin-ring`: the selected report only, on its own small non-clustered source `report-pin-selection`. Two circles: radius `radius + 4`, no fill, 2.5 px `--color-panel` stroke; and radius `radius + 6`, no fill, 1 px `--color-forest-900` stroke, so it shows on pale and dark ground. Empty when nothing is selected or the selected report is filtered out.
   - Read token colours with `getComputedStyle(map.getContainer())`, like `geography.ts`.
   - Clean up every layer, source and listener on unmount, checking `getLayer` / `getSource` first. Remove the layers in a `useLayoutEffect` cleanup, as `VillagePopup` does, so they go before `GeographyLayer` removes anything.
+- **Village hover:** The popup opens only after the mouse rests for 500 ms on bare village ground. This keeps the popup from covering pins as the mouse moves toward them (user decision, 2026-12-15).
 - **Clicks:**
   - Pin: select the report (see Data). Pointer cursor over pins and clusters.
   - Cluster: `await source.getClusterExpansionZoom(clusterId)` (MapLibre 5 returns a promise), then `easeTo` the cluster centre at that zoom.
