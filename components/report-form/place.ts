@@ -23,8 +23,8 @@ export function affectedChoices(zone: string) {
   return zoneChoices().filter(choice => zoneById(choice.zone)?.properties.village === village);
 }
 
-export function isPlacing() {
-  return new URLSearchParams(window.location.search).get("log") === "1";
+export function isPlacing(staff: boolean, search = window.location.search) {
+  return staff && new URLSearchParams(search).get("log") === "1";
 }
 
 export function logHref(search: string) {

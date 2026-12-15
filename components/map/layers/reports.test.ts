@@ -4,13 +4,20 @@ import { SEVERITIES, type Report } from "@/lib/types";
 import type { LngLat } from "../region";
 import { pinFeatures, revealTarget } from "./reports";
 
+const rows = SEVERITIES.map((severity, i): Report => ({
+  id: String(i), severity, type: "sighting", lat: 12, lng: 76, species: "gaur",
+  crop: null, areaAcres: null, hazard: null, affectedZones: [], village: null,
+  zone: "zone", status: "new", source: "ranger", summary: "", reportedAt: "",
+  updatedAt: "", createdBy: null,
+}));
+
+test("pins include a filtered selection exactly once", () => {
+  const visible = rows.slice(0, 1);
+  assert.deepEqual(pinFeatures(visible, rows[1]), pinFeatures(rows.slice(0, 2)));
+  assert.deepEqual(pinFeatures(visible, rows[0]), pinFeatures(visible));
+});
+
 test("pins use longitude first and carry only display and selection properties", () => {
-  const rows = SEVERITIES.map((severity, i): Report => ({
-    id: String(i), severity, type: "sighting", lat: 12, lng: 76, species: "gaur",
-    crop: null, areaAcres: null, hazard: null, affectedZones: [], village: null,
-    zone: "zone", status: "new", source: "ranger", summary: "", reportedAt: "",
-    updatedAt: "", createdBy: null,
-  }));
   assert.deepEqual(pinFeatures(rows), {
     type: "FeatureCollection",
     features: [5, 7, 9, 12].map((radius, i) => ({

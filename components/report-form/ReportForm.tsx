@@ -115,6 +115,7 @@ export function ReportForm({ onSaved }: { onSaved: () => void }) {
       if (response.status === 201) {
         const { report } = await response.json();
         replaceQuery(doneHref(window.location.search, report.id));
+        window.dispatchEvent(new Event("report-saved"));
         onSaved();
       } else if (response.status === 401) setMessage("Your sign-in has ended.");
       else if (response.status === 400) setMessage((await response.json()).error);
@@ -133,7 +134,7 @@ export function ReportForm({ onSaved }: { onSaved: () => void }) {
       return remaining;
     });
   }}>
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between md:sticky md:top-0 md:z-10 md:bg-panel">
       <h3 ref={heading} tabIndex={-1} className="font-semibold">Log a report</h3>
       <button className="min-h-11!" type="button" disabled={saving}
         onClick={() => replaceQuery(doneHref(window.location.search))}>Cancel</button>

@@ -19,9 +19,12 @@ export const HOVER_DELAY = 500;
 const layer = "village-hit-areas";
 const linkStyle = "block min-h-11 border-t border-border px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest-900";
 
-export function VillagePopup() {
+export function VillagePopup({ staff }: { staff: boolean }) {
   const map = useMap();
-  return map ? <VillageControls map={map} /> : null;
+  const search = useSearchParams();
+  // Unmounting clears the dwell timer and dismisses any open popup.
+  if (isPlacing(staff, search.toString())) return null;
+  return map ? <VillageControls map={map} staff={staff} /> : null;
 }
 
 function positions(map: Map) {
@@ -34,7 +37,7 @@ function labelVisible(id: string | null, view: ReturnType<typeof positions>) {
   return point && point.x >= 0 && point.x <= view.width && point.y >= 0 && point.y <= view.height;
 }
 
-function VillageControls({ map }: { map: Map }) {
+function VillageControls({ map, staff }: { map: Map; staff: boolean }) {
   const search = useSearchParams();
   const { hours } = readFilters(search);
   const { snapshot, failed } = useReports<{ reports: Report[] }>("/api/reports", true);
@@ -109,7 +112,7 @@ function VillageControls({ map }: { map: Map }) {
     };
     const show = (event: MapLayerMouseEvent) => {
       cancelDwell();
-      if (isPlacing() || hitsReport(event)) {
+      if (isPlacing(staff) || hitsReport(event)) {
         // A pin inside a village: let a hover popup close so it doesn't cover the pins.
         if (event.type === "mousemove") {
           hovered.current = null;
@@ -129,7 +132,7 @@ function VillageControls({ map }: { map: Map }) {
       if (event.type === "mousemove") {
         if (activeId.current === id) return;
         dwell.current = window.setTimeout(() => {
-          if (!labelVisible(id, currentView) || dialog.current?.contains(document.activeElement)) return;
+          if (isPlacing(staff) || !labelVisible(id, currentView) || dialog.current?.contains(document.activeElement)) return;
           cancelClose();
           setActive(id);
         }, HOVER_DELAY);
@@ -146,7 +149,7 @@ function VillageControls({ map }: { map: Map }) {
     };
     const outside = (event: MapMouseEvent) => {
       cancelDwell();
-      if (hitsReport(event)) return;
+      if (isPlacing(staff) || hitsReport(event)) return;
       if (!map.queryRenderedFeatures(event.point, { layers: [layer] }).length) setActive(null);
     };
     map.on("move", update);
@@ -170,7 +173,7 @@ function VillageControls({ map }: { map: Map }) {
       map.off("click", outside);
       if (map.getLayer(layer)) map.removeLayer(layer);
     };
-  }, [map, leave]);
+  }, [map, leave, staff]);
 
   const summary = active && snapshot ? villageSummary(snapshot.data.reports, active, hours, snapshot.now) : null;
   const period = hours === "all" ? "across all time" : `in the last ${ranges[hours]}`;
@@ -216,6 +219,7 @@ function VillageControls({ map }: { map: Map }) {
             }
           }}
           onClick={() => {
+            if (isPlacing(staff)) return;
             cancelDwell();
             cancelClose();
             setActive(id);

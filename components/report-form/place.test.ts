@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { VILLAGES, zoneById, zones } from "@/data/geo";
-import { affectedChoices, doneHref, logHref, placeAt, pointHref, readPoint, zoneChoices } from "./place";
+import { affectedChoices, doneHref, isPlacing, logHref, placeAt, pointHref, readPoint, zoneChoices } from "./place";
+
+test("only staff can enter placement from the URL", () => {
+  assert.equal(isPlacing(false, "?log=1&at=76,12"), false);
+  assert.equal(isPlacing(true, "?log=1"), true);
+  assert.equal(isPlacing(true, "?at=76,12"), false);
+});
 
 test("keyboard points resolve to their village or reserve zone", () => {
   const choices = zoneChoices();
