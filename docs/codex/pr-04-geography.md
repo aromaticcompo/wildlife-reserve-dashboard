@@ -33,28 +33,23 @@ The PR 2 seed places were placeholders: 3 villages sat in the reservoir, 3 in th
 
 Work in a metric projection (UTM 43N, EPSG:32643) and write WGS84 with 6 decimals. Simplify to about 5 m. Valid polygons only.
 
-**Villages.** Pick 10 real OSM `landuse=residential` areas (merge pieces within 150 m) that:
-- lie outside both park boundaries and inside `REGION.bounds` (`components/map/region.ts`);
-- are real villages, not hamlets: the 10 largest that fit the other rules;
-- are at least 1.5 km apart, spread over the farm belt (west of the reservoir between forest and water, north, east and south-east of it);
-- each have the park boundary and water (reservoir, river or a village tank from `natural=water`) within about 2 km, so every village can have a forest-edge and a water zone.
+**Villages.** Merge OSM residential polygons transitively within 150 m. Keep groups inside `REGION.bounds` and outside both parks. Rank by merged residential area before simplification. Walk the list largest first, accepting a group if its centroid is at least 1.5 km from every previously chosen centroid. Stop at ten. Use a 6 ha minimum when possible and report the smallest area (18.71 ha in this extract). There is no park or water proximity requirement.
 
 Keep the existing ids and names from `db/seed-places.ts` (Malegudda, Hosakoppa, ... Kalkunda), assigned north to south. Never write an OSM name anywhere in the output.
 
-**Village outline** = the village's Voronoi cell (among the 10) ∩ a 1.6 km circle around the residential area, minus the parks, minus open water more than 150 m from the shore.
+**Village outlines.** Tile the nearby farm belt with ten centroid Voronoi cells. Build one shared outer limit from the union of concave hulls of mapped road, residential, park and water vertices within 3 km of each settlement footprint. Clip to `REGION.maxBounds`, remove both parks and open water more than 150 m from shore, and retain each cell's connected piece containing the settlement. Use no circular cutoffs. Snap shared borders together.
 
-**Zones**, disjoint, together exactly covering the village outline:
-- `residential`: the OSM residential area.
-- `school-market`: about a 90 m radius piece of the residential area, at the point nearest the most important road (tertiary or higher), carved out of residential.
-- `water`: outline ∩ band within 150 m of the water edge (both sides).
-- `forest-edge`: outline ∩ band within 300 m of the park boundary.
-- `farmland`: everything else.
-Order of precedence when they overlap: residential, school-market, water, forest-edge, farmland.
+**Zones** are non-empty, disjoint and cover the outline. Allocate the residential footprint first, then water, forest-edge and farmland in that order.
+- `residential`: the OSM residential footprint remaining after carving out the school-market zone.
+- `school-market`: the part of the footprint within 90 m of its nearest point to a tertiary or higher road.
+- `water`: the 150 m band on both sides of the reservoir or river shore. Otherwise use a band around the nearest mapped tank or waterway inside the outline. If neither exists, place an illustrative tank of about 1 ha at the low edge facing the nearest water. In the absence of elevations, use proximity to water as a proxy. All ten current outlines reach the reservoir band.
+- `forest-edge`: the 300 m strip along the park boundary where the outline touches a park. Otherwise take a 300 m inward strip along outline edges facing the nearest park.
+- `farmland`: everything left.
 
 **Reserve** (fictional name: leave it unnamed, labelled "Tiger reserve"):
 - outline = Nagarahole ∪ Bandipur park polygons ∩ `REGION.maxBounds`;
-- `reserve-buffer` = the part of the outline within 1.2 km of the edge that faces the villages;
-- `reserve-corridor` = the forest strip linking Nagarahole (west) and Bandipur (south) across the Kabini in the south-west of the region, about 1 km wide, outside open water;
+- `reserve-buffer` = the part of the outline within 1.2 km of park edges within 3.2 km of the selected residential footprints, excluding the corridor. Merge adjoining edge segments before buffering with flat caps and mitre joins.
+- `reserve-corridor` = one connected polygon following the Kabini backwaters between the parks. Intersect the mapped water and its 2 km shoreline buffer with a strip extending 2.2 km either side of the shared park boundary (simplified to 100 m). This limits the spread into side arms. Use flat caps at the two ends of the shared boundary and limit mitres to 1.05 times the buffer distance for both reserve zones. Simplify the corridor to 20 m before clipping to the reserve outline. It excludes villages and covers about 42 km² at roughly 4–4.4 km wide, reaching about 2 km into the forest beyond each bank.
 - `reserve-core` = outline minus buffer minus corridor.
 
 Feature properties: `id` (`malegudda`, `malegudda-farmland`, `reserve-core`, ...), `kind` (`village`, one of the 5 zone kinds, or `core`/`buffer`/`corridor`/`reserve`), `village` (id or null), `name` (village name, or "Core zone", "Buffer zone", "Wildlife corridor", "Tiger reserve"), and `label` (a point inside the shape, `[lng, lat]`, for labels and seeding).
@@ -73,6 +68,6 @@ Feature properties: `id` (`malegudda`, `malegudda-farmland`, `reserve-core`, ...
 ## Done when
 
 1. Exactly 10 villages, 50 zones (5 per village) and the reserve's core, buffer and corridor.
-2. Tests: all ids unique and match `${village}-${kind}`; zones of a village are disjoint and cover its outline (area within 1%); villages don't overlap each other or the reserve; every village is inside `REGION.bounds`; every `label` point lies inside its shape; no feature name matches any name in `data/geo/source/places.json` (case-insensitive); seeded report points all lie inside their zone.
+2. Tests: all ids unique and match `${village}-${kind}`; zones of a village are disjoint and cover its outline (area within 1%); villages don't overlap each other or the reserve; village labels are inside `REGION.bounds`, outlines are inside `REGION.maxBounds`, connected, non-circular and share borders, and the corridor is connected; every `label` point lies inside its shape; no feature name matches any name in `data/geo/source/places.json` (case-insensitive); seeded report points all lie inside their zone.
 3. On `npm run dev`, the shapes sit on the real fields, rooftops, shoreline and forest edge at region zoom and at village zoom; labels are readable; at 375 px nothing overlaps the controls.
 4. `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass.

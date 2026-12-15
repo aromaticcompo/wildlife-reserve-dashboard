@@ -1,3 +1,4 @@
+import { inside, zoneById } from "../data/geo";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HAZARDS, REPORT_TYPES, SEVERITIES, SOURCES, SPECIES, STATUSES } from "../lib/types";
@@ -79,5 +80,15 @@ test("status history walks the workflow in order and ends at the status", () => 
     assert.equal(+row.updated_at, +events.at(-1)!.at);
     for (let i = 1; i < events.length; i++) assert.ok(+events[i].at >= +events[i - 1].at);
     assert.ok(+row.updated_at <= NOW);
+  }
+});
+
+test("every report lies in its zone, including the first affected zone for alerts", () => {
+  for (const { row } of reports) {
+    if (row.type === "disaster") assert.equal(row.zone, row.affected_zones[0]);
+    const zone = zoneById(row.zone);
+    assert.ok(zone);
+    assert.equal(zone.properties.village, row.village);
+    assert.ok(inside(zone.geometry, [row.lng, row.lat]), row.zone);
   }
 });
