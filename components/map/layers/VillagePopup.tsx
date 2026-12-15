@@ -1,5 +1,6 @@
 "use client";
 
+import { isPlacing } from "@/components/report-form/place";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Map, MapLayerMouseEvent, MapMouseEvent } from "maplibre-gl";
@@ -108,7 +109,7 @@ function VillageControls({ map }: { map: Map }) {
     };
     const show = (event: MapLayerMouseEvent) => {
       cancelDwell();
-      if (hitsReport(event)) {
+      if (isPlacing() || hitsReport(event)) {
         // A pin inside a village: let a hover popup close so it doesn't cover the pins.
         if (event.type === "mousemove") {
           hovered.current = null;

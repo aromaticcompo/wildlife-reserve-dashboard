@@ -1,5 +1,7 @@
 "use client";
 
+import { ReportForm } from "../report-form/ReportForm";
+import { logHref } from "../report-form/place";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Report, ReportWithEvents, StaffRef } from "@/lib/types";
@@ -132,9 +134,20 @@ function Panel({ staff }: { staff: StaffRef | null }) {
     wasOpen.current = !!reportId;
   }, [reportId]);
 
+  const logging = !!staff && query.get("log") === "1";
+  const logButton = useRef<HTMLButtonElement>(null);
+  const wasLogging = useRef(false);
+  useEffect(() => {
+    if (wasLogging.current && !logging && !reportId) logButton.current?.focus();
+    wasLogging.current = logging;
+  }, [logging, reportId]);
+
+  if (logging) return <div className={styles.panel}><div className={styles.list}><ReportForm onSaved={retry} /></div></div>;
+
   return <div className={styles.panel}>
     <div className={styles.list} inert={!!reportId}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {staff && <button className="min-h-11!" ref={logButton} onClick={() => replaceQuery(logHref(window.location.search))}>Log a report</button>}
         <button ref={toggle} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide filters" : "Show filters"}</button>
         <label>Group by <select value={group} onChange={e => setGroup(e.target.value as keyof typeof groups)}>
           {Object.entries(groups).map(([key, name]) => <option key={key} value={key}>{name}</option>)}

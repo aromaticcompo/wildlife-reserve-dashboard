@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { VILLAGES, zoneById, zones } from "@/data/geo";
+import { affectedChoices, doneHref, logHref, placeAt, pointHref, readPoint, zoneChoices } from "./place";
+
+test("keyboard points resolve to their village or reserve zone", () => {
+  const choices = zoneChoices();
+  assert.equal(choices.length, zones.features.length + 3);
+  assert.deepEqual([...new Set(choices.map(c => zoneById(c.zone)?.properties.village))],
+    [...VILLAGES.map(v => v.id), null]);
+  for (const { zone, point } of choices) {
+    assert.deepEqual(placeAt(point), { zone, village: zoneById(zone)!.properties.village });
+  }
+  assert.equal(placeAt([0, 0]), null);
+});
+
+test("affected zones stay in the village or the reserve", () => {
+  const first = zones.features[0].properties;
+  assert.deepEqual(affectedChoices(first.id).map(c => c.zone),
+    zones.features.filter(f => f.properties.village === first.village).map(f => f.properties.id));
+  assert.deepEqual(affectedChoices(zoneChoices().at(-1)!.zone), zoneChoices().slice(-3));
+});
+
+test("logging, placing, saving and cancelling keep filters", () => {
+  const log = logHref("?report=old&hours=24&type=conflict");
+  assert.equal(log.has("report"), false);
+  const at = pointHref(log.toString(), [1.23456789, -2]);
+  assert.equal(at.get("log"), "1");
+  assert.equal(at.get("at"), "1.234568,-2.000000");
+  assert.deepEqual(readPoint(at), [1.234568, -2]);
+  assert.equal(doneHref(at.toString()).toString(), "hours=24&type=conflict");
+  assert.equal(doneHref(at.toString(), "new").toString(), "hours=24&type=conflict&report=new");
+  for (const value of ["", "1", "1,", ",2", "1,2,3", "NaN,1", "1,Infinity", " ,2", "1,2x"])
+    assert.equal(readPoint("?at=" + value), null);
+});

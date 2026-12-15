@@ -76,3 +76,28 @@ export async function setReportStatus(id: string, status: Status, staff: StaffRe
     return (await readReport(tx, id)) ?? "not_found" as const;
   });
 }
+
+export async function createReport(
+  input: Omit<Report, "id" | "status" | "reportedAt" | "updatedAt" | "createdBy">,
+  staff: StaffRef,
+) {
+  return sql().begin(async (tx) => {
+    const [actor] = await tx<StaffRef[]>`select id, name from staff where id = ${staff.id} for key share`;
+    if (!actor) return "forbidden" as const;
+    const [row] = await tx<ReportRow[]>`
+      with stamp as (select clock_timestamp() as ts), created as (
+        insert into reports (type, species, crop, area_acres, hazard, affected_zones,
+          village, zone, lng, lat, severity, status, source, summary, reported_at, updated_at,
+          created_by_id, created_by_name)
+        select ${input.type}, ${input.species}, ${input.crop}, ${input.areaAcres}, ${input.hazard},
+          ${input.affectedZones}::text[], ${input.village}, ${input.zone}, ${input.lng}, ${input.lat},
+          ${input.severity}, 'new', ${input.source}, ${input.summary}, ts, ts, ${actor.id}, ${actor.name}
+        from stamp returning *
+      ), logged as (
+        insert into report_events (report_id, status, by_id, by_name, note, at)
+        select id, status, created_by_id, created_by_name, null, reported_at from created
+      )
+      select * from created`;
+    return toReport(row);
+  });
+}

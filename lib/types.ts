@@ -91,3 +91,5 @@ export interface ReportFilters {
   /** ISO time; only reports before it. */
   until?: string;
 }
+
+export const CROPS = ["paddy", "banana", "sugarcane", "maize", "ragi", "groundnut", "sweet potato", "tomato", "beans"] as const;

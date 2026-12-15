@@ -1,5 +1,6 @@
 "use client";
 
+import { isPlacing } from "@/components/report-form/place";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
@@ -98,6 +99,7 @@ function Pins({ map }: { map: Map }) {
     const leave = () => { canvas.style.cursor = ""; };
     let active = true;
     const click = async (event: MapLayerMouseEvent) => {
+      if (isPlacing()) return;
       const feature = event.features?.[0];
       if (!feature || feature.geometry.type !== "Point") return;
       if (feature.layer.id === PINS) {
