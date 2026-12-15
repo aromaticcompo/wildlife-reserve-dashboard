@@ -10,6 +10,7 @@ import { useReports } from "@/components/reports/useReports";
 import { replaceQuery } from "@/components/reports/useSelectedReport";
 import { useMap } from "../context";
 import { TOP_GEOGRAPHY_LAYER } from "./geography";
+import { REPORT_HIT_LAYERS } from "./reports";
 import { popupMaxHeight, popupPlacement, reportHref, villageHref, villageSummary } from "./villagePopup";
 
 const layer = "village-hit-areas";
@@ -90,7 +91,12 @@ function VillageControls({ map }: { map: Map }) {
       setView(next);
       setActive(id => labelVisible(id, next) ? id : null);
     };
+    const hitsReport = (event: MapMouseEvent) => {
+      const layers = REPORT_HIT_LAYERS.filter(id => map.getLayer(id));
+      return layers.length > 0 && map.queryRenderedFeatures(event.point, { layers }).length > 0;
+    };
     const show = (event: MapLayerMouseEvent) => {
+      if (event.type === "click" && hitsReport(event)) return;
       const id = event.features?.[0]?.properties.id;
       if (event.type === "mousemove") {
         hovered.current = id;
@@ -107,6 +113,7 @@ function VillageControls({ map }: { map: Map }) {
       leave();
     };
     const outside = (event: MapMouseEvent) => {
+      if (hitsReport(event)) return;
       if (!map.queryRenderedFeatures(event.point, { layers: [layer] }).length) setActive(null);
     };
     map.on("move", update);

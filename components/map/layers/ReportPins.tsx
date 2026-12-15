@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useSearchParams } from "next/navigation";
+import type { GeoJSONSource, IControl, Map, MapLayerMouseEvent } from "maplibre-gl";
+import { REPORT_TYPES, SEVERITIES, type Report } from "@/lib/types";
+import { filterReports, labels, readFilters, validReportId } from "@/components/reports/helpers";
+import { useReports } from "@/components/reports/useReports";
+import { replaceQuery } from "@/components/reports/useSelectedReport";
+import { useMap } from "../context";
+import type { LngLat } from "../region";
+import { TOP_GEOGRAPHY_LAYER } from "./geography";
+import { reportHref } from "./villagePopup";
+import {
+  CLUSTERS, CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, COUNT, OUTLINE, PINS, PIN_RADIUS,
+  REPORT_HIT_LAYERS, RING, SELECTION, pinFeatures, revealTarget,
+} from "./reports";
+
+function pinColor(type: Report["type"]) {
+  return "--color-pin-" + type.replace("_", "-");
+}
+
+function addLayers(map: Map) {
+  const css = getComputedStyle(map.getContainer());
+  const color = (name: string) => css.getPropertyValue(name).trim();
+  const forest = color("--color-forest-900");
+  const panel = color("--color-panel");
+  map.addSource(PINS, {
+    type: "geojson", data: pinFeatures([]), cluster: true,
+    clusterRadius: CLUSTER_RADIUS, clusterMaxZoom: CLUSTER_MAX_ZOOM,
+  });
+  map.addSource(SELECTION, { type: "geojson", data: pinFeatures([]) });
+  map.addLayer({
+    id: CLUSTERS, source: PINS, type: "circle", filter: ["has", "point_count"],
+    paint: {
+      "circle-color": forest, "circle-stroke-color": panel, "circle-stroke-width": 1.5,
+      "circle-radius": ["step", ["get", "point_count"], 14, 10, 18, 30, 22],
+    },
+  }, TOP_GEOGRAPHY_LAYER);
+  map.addLayer({
+    id: COUNT, source: PINS, type: "symbol", filter: ["has", "point_count"],
+    layout: {
+      "text-field": "{point_count}", "text-font": ["Noto Sans Regular"],
+      "text-size": 12, "text-allow-overlap": true, "text-ignore-placement": true,
+    },
+    paint: { "text-color": panel },
+  }, TOP_GEOGRAPHY_LAYER);
+  map.addLayer({
+    id: PINS, source: PINS, type: "circle", filter: ["!", ["has", "point_count"]],
+    paint: {
+      "circle-color": ["match", ["get", "type"],
+        "sighting", color(pinColor("sighting")), "conflict", color(pinColor("conflict")),
+        "crop_damage", color(pinColor("crop_damage")), "disaster", color(pinColor("disaster")), forest],
+      "circle-radius": ["get", "radius"], "circle-stroke-width": 1, "circle-stroke-color": forest,
+    },
+  }, TOP_GEOGRAPHY_LAYER);
+  for (const [id, offset, width, stroke] of [[RING, 4, 2.5, panel], [OUTLINE, 6, 1, forest]] as const) {
+    map.addLayer({
+      id, source: SELECTION, type: "circle",
+      paint: {
+        "circle-radius": ["+", ["get", "radius"], offset], "circle-opacity": 0,
+        "circle-stroke-width": width, "circle-stroke-color": stroke, "circle-stroke-opacity": 1,
+      },
+    }, TOP_GEOGRAPHY_LAYER);
+  }
+}
+
+function move(map: Map, target: { center: LngLat; zoom: number }) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) map.jumpTo(target);
+  else map.easeTo(target);
+}
+
+export function ReportPins() {
+  const map = useMap();
+  return map ? <Pins map={map} /> : null;
+}
+
+function Pins({ map }: { map: Map }) {
+  const search = useSearchParams();
+  const selected = validReportId(search.get("report"));
+  const { snapshot } = useReports<{ reports: Report[] }>("/api/reports", true);
+  const followed = useRef<string | null>(null);
+
+  useLayoutEffect(() => () => {
+    for (const id of [OUTLINE, RING, PINS, COUNT, CLUSTERS]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+    }
+    for (const id of [SELECTION, PINS]) {
+      if (map.getSource(id)) map.removeSource(id);
+    }
+  }, [map]);
+
+  useEffect(() => {
+    addLayers(map);
+    const source = map.getSource<GeoJSONSource>(PINS)!;
+    const canvas = map.getCanvas();
+    const enter = () => { canvas.style.cursor = "pointer"; };
+    const leave = () => { canvas.style.cursor = ""; };
+    let active = true;
+    const click = async (event: MapLayerMouseEvent) => {
+      const feature = event.features?.[0];
+      if (!feature || feature.geometry.type !== "Point") return;
+      if (feature.layer.id === PINS) {
+        const id = feature.properties.id;
+        followed.current = id;
+        replaceQuery(reportHref(window.location.search, id));
+        return;
+      }
+      const [lng, lat] = feature.geometry.coordinates;
+      try {
+        const zoom = await source.getClusterExpansionZoom(feature.properties.cluster_id);
+        if (active) move(map, { center: [lng, lat], zoom });
+      } catch {
+        // A poll may have replaced the cluster before the worker responded.
+      }
+    };
+    map.on("click", REPORT_HIT_LAYERS, click);
+    map.on("mouseenter", REPORT_HIT_LAYERS, enter);
+    map.on("mouseleave", REPORT_HIT_LAYERS, leave);
+    return () => {
+      active = false;
+      map.off("click", REPORT_HIT_LAYERS, click);
+      map.off("mouseenter", REPORT_HIT_LAYERS, enter);
+      map.off("mouseleave", REPORT_HIT_LAYERS, leave);
+      leave();
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    const rows = filterReports(snapshot.data.reports, readFilters(search), snapshot.now);
+    const report = rows.find(row => row.id === selected);
+    map.getSource<GeoJSONSource>(PINS)?.setData(pinFeatures(rows));
+    map.getSource<GeoJSONSource>(SELECTION)?.setData(pinFeatures(report ? [report] : []));
+    if (followed.current === selected) return;
+    followed.current = selected;
+    if (!report) return;
+    const center: LngLat = [report.lng, report.lat];
+    const { x, y } = map.project(center);
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    const target = revealTarget(center, { x, y, width, height }, map.getZoom());
+    if (target) move(map, target);
+  }, [map, search, selected, snapshot]);
+
+  return <Legend map={map} />;
+}
+
+function Legend({ map }: { map: Map }) {
+  const [open, setOpen] = useState(false);
+  const [container] = useState(() => {
+    const element = document.createElement("div");
+    element.className = "maplibregl-ctrl";
+    return element;
+  });
+  useEffect(() => {
+    const control: IControl = {
+      onAdd: () => container,
+      onRemove: () => container.remove(),
+    };
+    map.addControl(control, "top-left");
+    return () => { map.removeControl(control); };
+  }, [container, map]);
+
+  return createPortal(
+    <div className="border border-border bg-panel text-[13px] text-text">
+      <button type="button" aria-expanded={open} aria-controls="report-legend"
+        className="h-11 px-3 font-semibold text-forest-900 focus-visible:outline-2 focus-visible:outline-forest-900 sm:hidden"
+        onClick={() => setOpen(value => !value)}>Legend</button>
+      <div id="report-legend" className={`space-y-1 px-3 py-2 ${open ? "" : "hidden sm:block"}`}>
+        {REPORT_TYPES.map(type => (
+          <div key={type} className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-3 rounded-full border border-forest-900"
+              style={{ backgroundColor: `var(${pinColor(type)})` }} />
+            {labels[type]}
+          </div>
+        ))}
+        <div className="flex items-center gap-1 text-muted">
+          {SEVERITIES.map(level => (
+            <span key={level} aria-hidden="true" className="rounded-full bg-forest-900"
+              style={{ width: PIN_RADIUS[level] * 2, height: PIN_RADIUS[level] * 2 }} />
+          ))}
+          Size: low to critical
+        </div>
+      </div>
+    </div>, container,
+  );
+}
