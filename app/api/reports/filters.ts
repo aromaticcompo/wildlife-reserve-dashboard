@@ -17,12 +17,18 @@ function list<T extends string>(params: URLSearchParams, key: string, allowed?: 
   return raw as T[];
 }
 
+// PostgreSQL has no year zero, and expanded ISO years are outside this API's format.
+function supportedTime(date: Date): boolean {
+  const year = date.getUTCFullYear();
+  return year >= 1 && year <= 9999;
+}
+
 function time(params: URLSearchParams, key: string): string | undefined {
   const v = params.get(key);
   if (!v) return undefined;
   const [, day, offset] = ISO_TIME.exec(v) ?? [];
   const d = new Date(day && v !== day && !offset ? `${v}Z` : v);
-  if (!day || !Number.isFinite(+d) || new Date(day).toJSON()?.slice(0, 10) !== day) {
+  if (!day || day.startsWith("0000") || !supportedTime(d) || new Date(day).toJSON()?.slice(0, 10) !== day) {
     throw new BadRequest(`${key} must be an ISO date or time.`);
   }
   return d.toISOString();
@@ -39,7 +45,7 @@ export function parseFilters(params: URLSearchParams): ReportFilters {
   if (hours) {
     const h = Number(hours);
     const start = new Date(Date.now() - h * 3_600_000);
-    if (!(h > 0) || !Number.isFinite(+start)) {
+    if (!(h > 0) || !supportedTime(start)) {
       throw new BadRequest("hours must be a positive number within the supported date range.");
     }
     since = start.toISOString();
