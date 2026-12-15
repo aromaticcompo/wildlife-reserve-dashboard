@@ -25,6 +25,11 @@ function positions(map: Map) {
   return { width, height, points: VILLAGES.map(v => map.project(v.label)) };
 }
 
+function labelVisible(id: string | null, view: ReturnType<typeof positions>) {
+  const point = view.points[VILLAGES.findIndex(v => v.id === id)];
+  return point && point.x >= 0 && point.x <= view.width && point.y >= 0 && point.y <= view.height;
+}
+
 function VillageControls({ map }: { map: Map }) {
   const search = useSearchParams();
   const { hours } = readFilters(search);
@@ -78,20 +83,22 @@ function VillageControls({ map }: { map: Map }) {
     }, TOP_GEOGRAPHY_LAYER);
 
     const canvas = map.getCanvas();
+    let currentView = positions(map);
     const update = () => {
       const next = positions(map);
+      currentView = next;
       setView(next);
-      setActive(id => {
-        const point = next.points[VILLAGES.findIndex(v => v.id === id)];
-        return point && point.x >= 0 && point.x <= next.width && point.y >= 0 && point.y <= next.height
-          ? id : null;
-      });
+      setActive(id => labelVisible(id, next) ? id : null);
     };
     const show = (event: MapLayerMouseEvent) => {
+      const id = event.features?.[0]?.properties.id;
+      if (event.type === "mousemove") {
+        hovered.current = id;
+        if (dialog.current?.contains(document.activeElement)) return;
+      }
+      if (!labelVisible(id, currentView)) return;
       cancelClose();
       canvas.style.cursor = "pointer";
-      const id = event.features?.[0]?.properties.id;
-      if (event.type === "mousemove") hovered.current = id;
       setActive(id);
     };
     const exit = () => {
