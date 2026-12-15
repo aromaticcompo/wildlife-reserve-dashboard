@@ -87,17 +87,19 @@ function Pins({ map, staff }: { map: Map; staff: boolean }) {
     return () => window.removeEventListener("report-saved", retry);
   }, [retry]);
 
-  useLayoutEffect(() => () => {
-    for (const id of [OUTLINE, RING, PINS, COUNT, CLUSTERS]) {
-      if (map.getLayer(id)) map.removeLayer(id);
-    }
-    for (const id of [SELECTION, PINS]) {
-      if (map.getSource(id)) map.removeSource(id);
-    }
+  useLayoutEffect(() => {
+    addLayers(map);
+    return () => {
+      for (const id of [OUTLINE, RING, PINS, COUNT, CLUSTERS]) {
+        if (map.getLayer(id)) map.removeLayer(id);
+      }
+      for (const id of [SELECTION, PINS]) {
+        if (map.getSource(id)) map.removeSource(id);
+      }
+    };
   }, [map]);
 
   useEffect(() => {
-    addLayers(map);
     const source = map.getSource<GeoJSONSource>(PINS)!;
     const canvas = map.getCanvas();
     const enter = () => { canvas.style.cursor = "pointer"; };
