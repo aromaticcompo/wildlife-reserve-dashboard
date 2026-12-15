@@ -1,16 +1,37 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { currentStaff } from "@/lib/auth";
+import { signOut } from "./sign-in/actions";
 import { VillagePopup } from "@/components/map/layers/VillagePopup";
 import { ReportsPanel } from "@/components/reports/ReportsPanel";
 import { GeographySummary } from "@/components/map/layers/GeographySummary";
 import { GeographyLayer } from "@/components/map/layers/geography";
 import { SatelliteMap } from "@/components/map";
 
+async function StaffMenu() {
+  const staff = await currentStaff();
+  return staff ? (
+    <form action={signOut} className="flex min-w-0 items-center gap-3">
+      <span className="truncate text-muted">Signed in as {staff.name}</span>
+      <button className="shrink-0 font-semibold text-forest-800 underline">Sign out</button>
+    </form>
+  ) : (
+    <Link href="/sign-in" className="font-semibold text-forest-800 underline">Staff sign-in</Link>
+  );
+}
+
+async function StaffReports() {
+  return <ReportsPanel staff={await currentStaff()} />;
+}
+
 export default function Home() {
   return (
     <>
-      <header className="border-b border-border bg-panel px-5 py-4">
-        <h1 className="text-lg font-semibold text-forest-900">
-          Wildlife reserve dashboard
+      <header className="flex items-center justify-between gap-3 whitespace-nowrap text-sm border-b border-border bg-panel px-5 py-4">
+        <h1 className="shrink-0 font-semibold sm:text-lg text-forest-900">
+          Wildlife<span className="max-sm:sr-only"> reserve dashboard</span>
         </h1>
+        <Suspense fallback={null}><StaffMenu /></Suspense>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
         <main className="relative h-[60vh] md:order-2 md:h-auto md:flex-1">
@@ -28,7 +49,7 @@ export default function Home() {
           <h2 id="reports-heading" tabIndex={-1} className="font-semibold text-forest-900">
             Reports
           </h2>
-          <ReportsPanel />
+          <Suspense fallback={null}><StaffReports /></Suspense>
         </aside>
       </div>
     </>

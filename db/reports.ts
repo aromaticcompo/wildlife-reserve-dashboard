@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "@/lib/db";
-import type { Report, ReportFilters, ReportWithEvents, StatusEvent } from "@/lib/types";
+import type { Report, ReportFilters, ReportWithEvents, StaffRef, Status, StatusEvent } from "@/lib/types";
 
 interface ReportRow {
   id: string; type: Report["type"]; species: Report["species"]; crop: string | null;
@@ -53,4 +53,18 @@ export async function getReport(id: string): Promise<ReportWithEvents | null> {
       by: e.by_id ? { id: e.by_id, name: e.by_name ?? "" } : null,
     })),
   };
+}
+
+export async function setReportStatus(id: string, status: Status, staff: StaffRef) {
+  const result = await sql().begin(async (tx) => {
+    const [row] = await tx`select status from reports where id = ${id} for update`;
+    if (!row) return "not_found" as const;
+    if (row.status === status) return "unchanged" as const;
+    await tx`update reports set status = ${status}, updated_at = now() where id = ${id}`;
+    await tx`insert into report_events (report_id, status, by_id, by_name, note)
+      values (${id}, ${status}, ${staff.id}, ${staff.name}, null)`;
+    return "updated" as const;
+  });
+  if (result !== "updated") return result;
+  return (await getReport(id)) ?? "not_found";
 }
