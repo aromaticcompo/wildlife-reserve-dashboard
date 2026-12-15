@@ -19,3 +19,21 @@ export const REGION = {
 export function contains([[w, s], [e, n]]: Bounds, [lng, lat]: LngLat): boolean {
   return lng >= w && lng <= e && lat >= s && lat <= n;
 }
+
+/** Minimum north-up zoom that keeps the entire viewport inside the pan limits. */
+export function effectiveMinZoom(
+  [[west, south], [east, north]]: Bounds,
+  widthPx: number,
+  heightPx: number,
+  tileSize = 512,
+  floor: number = REGION.minZoom,
+): number {
+  const mercatorY = (lat: number) =>
+    (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
+  const spanX = (east - west + (east < west ? 360 : 0)) / 360;
+  const spanY = mercatorY(south) - mercatorY(north);
+  const zoom = Math.log2(Math.max(widthPx / spanX, heightPx / spanY) / tileSize);
+  // NavigationControl compares zoom to minZoom exactly. Round up so projecting
+  // the bounds back to pixels cannot trigger a slightly higher clamp.
+  return Math.max(floor, Math.ceil(zoom * 1e9) / 1e9);
+}

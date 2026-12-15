@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Map } from "maplibre-gl";
 import { MapContext } from "./context";
-import { REGION } from "./region";
+import { effectiveMinZoom, REGION } from "./region";
 import { mapTilerKey, satelliteStyle } from "./style";
 
 interface Props {
@@ -30,6 +30,7 @@ export default function SatelliteMap({ children, className = "relative" }: Props
       if (cancelled || !container.current) return;
       instance = new Map({
         container: container.current,
+        locale: { "Map.Title": "Satellite map of the region" },
         style: satelliteStyle(key),
         bounds: REGION.bounds,
         fitBoundsOptions: { padding: 24 },
@@ -49,11 +50,41 @@ export default function SatelliteMap({ children, className = "relative" }: Props
       instance.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
       instance.addControl(new AttributionControl({ compact: false }), "bottom-right");
 
-      instance.on("load", () => !cancelled && setMap(instance!));
-      instance.on("error", (e) => {
-        // A bad or blocked key shows up as a failed request for the tile list.
+      const current = instance;
+      const updateMinZoom = () => {
+        if (cancelled) return;
+        const canvas = current.getCanvas();
+        const minimum = effectiveMinZoom(REGION.maxBounds, canvas.clientWidth, canvas.clientHeight);
+        const zoom = current.getZoom();
+        const wasAtMinimum = zoom === current.getMinZoom();
+        current.setMinZoom(minimum);
+        // Resizing can change the button state without changing zoom.
+        if (zoom === current.getZoom() && wasAtMinimum !== (zoom === minimum)) {
+          current.fire("zoom");
+        }
+      };
+      current.on("resize", updateMinZoom);
+      current.on("load", () => {
+        if (cancelled) return;
+        updateMinZoom();
+        setMap(current);
+      });
+
+      let hasImagery = false;
+      current.on("sourcedata", (e) => {
+        // TileJSON metadata can arrive before any raster tile succeeds.
+        if (cancelled || hasImagery || e.sourceId !== "satellite" || e.tile?.state !== "loaded") return;
+        hasImagery = true;
+        setError(null);
+      });
+      current.on("error", (e) => {
+        if (cancelled || hasImagery || !("sourceId" in e) || e.sourceId !== "satellite") return;
         const status = (e.error as { status?: number } | undefined)?.status;
-        if (status === 401 || status === 403) setError("The satellite imagery key was refused. Check NEXT_PUBLIC_MAPTILER_KEY.");
+        if (status === 401 || status === 403) {
+          setError("The satellite imagery key was refused. Check NEXT_PUBLIC_MAPTILER_KEY.");
+        } else {
+          setError((previous) => previous ?? "Satellite imagery is unavailable right now. Try again later.");
+        }
       });
     }).catch(() => {
       if (!cancelled) setError("The satellite map could not start in this browser.");
@@ -76,13 +107,14 @@ export default function SatelliteMap({ children, className = "relative" }: Props
       {/* MapLibre's stylesheet sets position: relative on the map element, so
           the element only fills; this wrapper does the positioning. */}
       <div className="absolute inset-0">
-        <div ref={container} className="h-full w-full" role="region" aria-label="Satellite map of the region" />
+        <div ref={container} className="h-full w-full" />
       </div>
-      {message && (
-        <p role="status" className="absolute inset-x-4 top-4 border border-border bg-panel px-3 py-2 text-sm text-text">
-          {message}
-        </p>
-      )}
+      <p
+        role="status"
+        className="absolute left-4 right-16 top-4 z-10 break-words border border-border bg-panel px-3 py-2 text-sm text-text empty:sr-only"
+      >
+        {message}
+      </p>
       <MapContext value={map}>{children}</MapContext>
     </div>
   );
