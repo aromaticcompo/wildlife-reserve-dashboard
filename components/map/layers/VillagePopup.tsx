@@ -1,0 +1,181 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import type { Map, MapLayerMouseEvent, MapMouseEvent } from "maplibre-gl";
+import { VILLAGES } from "@/data/geo";
+import type { Report } from "@/lib/types";
+import { labels, place, ranges, readFilters, relativeTime, subject } from "@/components/reports/helpers";
+import { useReports } from "@/components/reports/useReports";
+import { replaceQuery } from "@/components/reports/useSelectedReport";
+import { useMap } from "../context";
+import { TOP_GEOGRAPHY_LAYER } from "./geography";
+import { reportHref, villageHref, villageSummary } from "./villagePopup";
+
+const layer = "village-hit-areas";
+const linkStyle = "block min-h-11 border-t border-border px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-forest-900";
+
+export function VillagePopup() {
+  const map = useMap();
+  return map ? <VillageControls map={map} /> : null;
+}
+
+function positions(map: Map) {
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  return { width, height, points: VILLAGES.map(v => map.project(v.label)) };
+}
+
+function VillageControls({ map }: { map: Map }) {
+  const search = useSearchParams();
+  const { hours } = readFilters(search);
+  const { snapshot, failed } = useReports<{ reports: Report[] }>("/api/reports", true);
+  const [active, setActive] = useState<string | null>(null);
+  const [view, setView] = useState(() => positions(map));
+  const timer = useRef<number | undefined>(undefined);
+  const dialog = useRef<HTMLDivElement>(null);
+
+  function cancelClose() {
+    window.clearTimeout(timer.current);
+  }
+
+  const leave = useCallback(() => {
+    cancelClose();
+    timer.current = window.setTimeout(() => {
+      if (!dialog.current?.matches(":hover, :focus-within")) setActive(null);
+    }, 200);
+  }, []);
+
+  // Remove the dependent layer before GeographyLayer's passive source cleanup.
+  useLayoutEffect(() => () => {
+    if (map.getLayer(layer)) map.removeLayer(layer);
+  }, [map]);
+
+  useEffect(() => {
+    if (!map.getSource("geo-villages")) return;
+    map.addLayer({
+      id: layer, type: "fill", source: "geo-villages",
+      filter: ["==", ["get", "kind"], "village"],
+      paint: { "fill-opacity": 0 },
+    }, TOP_GEOGRAPHY_LAYER);
+
+    const canvas = map.getCanvas();
+    const update = () => setView(positions(map));
+    const show = (event: MapLayerMouseEvent) => {
+      cancelClose();
+      canvas.style.cursor = "pointer";
+      setActive(event.features?.[0]?.properties.id);
+    };
+    const exit = () => {
+      canvas.style.cursor = "";
+      leave();
+    };
+    const outside = (event: MapMouseEvent) => {
+      if (!map.queryRenderedFeatures(event.point, { layers: [layer] }).length) setActive(null);
+    };
+    map.on("move", update);
+    map.on("resize", update);
+    map.on("mousemove", layer, show);
+    map.on("mouseleave", layer, exit);
+    map.on("click", layer, show);
+    map.on("click", outside);
+    return () => {
+      cancelClose();
+      canvas.style.cursor = "";
+      map.off("move", update);
+      map.off("resize", update);
+      map.off("mousemove", layer, show);
+      map.off("mouseleave", layer, exit);
+      map.off("click", layer, show);
+      map.off("click", outside);
+      if (map.getLayer(layer)) map.removeLayer(layer);
+    };
+  }, [map, leave]);
+
+  const summary = active && snapshot ? villageSummary(snapshot.data.reports, active, hours, snapshot.now) : null;
+  const period = hours === "all" ? "across all time" : `in the last ${ranges[hours]}`;
+
+  return VILLAGES.map(({ id, name, label }, index) => {
+    const { x, y } = view.points[index];
+    const expanded = id === active;
+    const above = y > view.height / 2;
+    const offset = Math.max(8, (above ? view.height - y : y) + 18);
+    const popupId = `reports-${id}`;
+
+    return (
+      <div key={id} onKeyDown={event => {
+        if (expanded && event.key === "Escape") {
+          setActive(null);
+          event.currentTarget.querySelector("button")?.focus({ preventScroll: true });
+        }
+      }}>
+        <button
+          type="button"
+          aria-label={`Show reports for ${name}`}
+          aria-expanded={expanded}
+          aria-controls={popupId}
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 bg-forest-900 px-2 py-1 text-sm whitespace-nowrap text-panel opacity-0 focus:opacity-100 focus:outline-2 focus:outline-panel"
+          style={{ left: x, top: y }}
+          onFocus={() => {
+            if (x < 70 || x > view.width - 70 || y < 20 || y > view.height - 20) {
+              map.jumpTo({ center: label });
+            }
+          }}
+          onClick={() => {
+            cancelClose();
+            setActive(id);
+          }}
+        >{name}</button>
+        {expanded && (
+          <div
+            ref={dialog}
+            id={popupId}
+            role="dialog"
+            aria-labelledby={`${popupId}-title`}
+            onMouseEnter={cancelClose}
+            onMouseLeave={leave}
+            className="absolute z-20 w-[280px] max-w-[calc(100%-16px)] overflow-y-auto border border-border bg-panel text-sm break-words text-text"
+            style={{
+              left: Math.max(8, Math.min(x - 140, view.width - 288)),
+              [above ? "bottom" : "top"]: offset,
+              maxHeight: view.height - offset - 8,
+            }}
+          >
+            <h3 id={`${popupId}-title`} className="px-3 pt-2 font-semibold text-forest-900">{name}</h3>
+            <p className="px-3 pb-2 text-muted">
+              {failed ? "Reports could not load" : !summary ? "Loading reports" :
+                `${summary.open || "No"} open ${summary.open === 1 ? "report" : "reports"} ${period}`}
+            </p>
+            {!failed && summary && snapshot && (
+              summary.latest.length === 0 ? <p className="px-3 pb-2">No reports in this range</p> :
+              summary.latest.map(report => {
+                const query = reportHref(search, report.id);
+                return (
+                  <a key={report.id} href={`?${query}`} className={linkStyle}
+                    onClick={event => {
+                      event.preventDefault();
+                      replaceQuery(query);
+                    }}>
+                    <span className="block font-medium text-forest-900">{subject(report)}</span>
+                    <span className="block text-muted">{place(report.zone)}</span>
+                    <span className={report.severity === "critical" ? "text-alert" : undefined}>
+                      {labels[report.severity]}
+                    </span>, {labels[report.status]}{" "}
+                    <time className="text-muted" dateTime={report.reportedAt}
+                      title={new Date(report.reportedAt).toLocaleString()}>
+                      {relativeTime(report.reportedAt, snapshot.now)}
+                    </time>
+                  </a>
+                );
+              })
+            )}
+            <a className={`${linkStyle} font-medium text-forest-900 underline`} href={`?${villageHref(search, id)}`}
+              onClick={event => {
+                event.preventDefault();
+                replaceQuery(villageHref(search, id));
+              }}>Show in reports</a>
+          </div>
+        )}
+      </div>
+    );
+  });
+}
