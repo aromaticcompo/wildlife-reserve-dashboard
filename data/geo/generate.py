@@ -215,7 +215,12 @@ def validate(collections, generated):
             if not original or any(props.get(k) != original[k] for k in ("kind", "village")):
                 raise ValueError(f"{fid}: unexpected or duplicate feature in {key}")
             try:
-                shape = s.from_geojson(json.dumps(feature["geometry"]))
+                geometry = feature["geometry"]
+                # Shapely unwraps a nested Feature, so check the raw type first.
+                if not isinstance(geometry, dict) or geometry.get("type") not in ("Polygon", "MultiPolygon") \
+                        or not isinstance(geometry.get("coordinates"), list):
+                    raise ValueError("geometry must be a Polygon or MultiPolygon object")
+                shape = s.from_geojson(json.dumps(geometry))
                 if not isinstance(shape, (s.Polygon, s.MultiPolygon)) or shape.is_empty or not shape.is_valid:
                     raise ValueError(f"invalid polygon ({s.is_valid_reason(shape)})")
                 if not shape.contains(s.Point(props["label"])):

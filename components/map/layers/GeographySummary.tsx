@@ -22,6 +22,7 @@ export function GeographySummary() {
   return (
     <p id={id} className="sr-only">
       Villages: {VILLAGES.map(v => v.name).join(", ")}.
+      Each village has residential, school or market, farmland, forest edge and water zones.
       Reserve zones: {zones.map(f => f.properties.name).join(", ")}.
     </p>
   );
