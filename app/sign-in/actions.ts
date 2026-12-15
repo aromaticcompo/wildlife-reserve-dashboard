@@ -13,9 +13,12 @@ export async function signIn(_prev: string, data: FormData) {
   const key = name.toLowerCase();
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
   const result = await sql().begin(async (tx) => {
-    await tx`select pg_advisory_xact_lock(hashtextextended('sign-in:' || ${key}, 0))`;
-    // Different names can still share the same IP limit.
-    await tx`select pg_advisory_xact_lock(hashtextextended('sign-in-ip:' || ${ip}, 0))`;
+    // One sign-in per name and per IP at a time, so a burst can't pass the limits.
+    // Don't wait for the lock: waiting would hold a pooled connection.
+    const [lock] = await tx<{ name: boolean; ip: boolean }[]>`select
+      pg_try_advisory_xact_lock(hashtextextended('sign-in:' || ${key}, 0)) as name,
+      pg_try_advisory_xact_lock(hashtextextended('sign-in-ip:' || ${ip}, 0)) as ip`;
+    if (!lock.name || !lock.ip) return "Another sign-in is in progress. Try again in a few seconds.";
     const failures = await recentFailures(key, ip, tx);
     if (failures.name >= 5 || failures.ip >= 20) {
       return "Too many tries. Wait 15 minutes and try again.";
