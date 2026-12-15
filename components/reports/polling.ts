@@ -17,17 +17,22 @@ export function startPolling<T>(
   async function load() {
     if (signal.aborted || busy || (poll && deps.isHidden())) return;
     busy = true;
+    const request = new AbortController();
+    const abort = () => request.abort();
+    const timeout = globalThis.setTimeout(abort, 15000);
+    signal.addEventListener("abort", abort);
     try {
-      const request = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
-      const response = await deps.fetch(url, { signal: request, cache: "no-store" });
-      request.throwIfAborted();
+      const response = await deps.fetch(url, { signal: request.signal, cache: "no-store" });
+      request.signal.throwIfAborted();
       if (!response.ok) return failure(response.status);
       const data: T = await response.json();
-      request.throwIfAborted();
+      request.signal.throwIfAborted();
       success(data);
     } catch {
       if (!signal.aborted) failure();
     } finally {
+      globalThis.clearTimeout(timeout);
+      signal.removeEventListener("abort", abort);
       busy = false;
     }
   }

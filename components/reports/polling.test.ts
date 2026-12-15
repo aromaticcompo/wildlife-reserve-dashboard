@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import nodeTest from "node:test";
+import nodeTest, { mock } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { startPolling } from "./polling";
 
@@ -16,8 +16,9 @@ function harness(hidden = false) {
   };
   function start(url = "/api/reports", poll = true) {
     return startPolling(url, poll, {
-      fetch: (_, init) => new Promise(resolve => {
+      fetch: (_, init) => new Promise((resolve, reject) => {
         const signal = init!.signal!;
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
         requests.push({ signal, resolve });
       }),
       setInterval(tick, ms) {
@@ -97,29 +98,38 @@ test("HTTP errors preserve the status and the next poll can recover", async () =
   stop();
 });
 
-test("timeout reports a recoverable error and the next poll gets a fresh signal", async () => {
-  const { start, requests, clock, events } = harness();
-  const timeout = new AbortController();
-  const original = AbortSignal.timeout;
-  let duration = 0;
-  AbortSignal.timeout = ms => {
-    duration = ms;
-    return timeout.signal;
-  };
-  let stop;
+test("loads successfully without AbortSignal.any", async () => {
+  const { start, requests, events } = harness();
+  const original = Object.getOwnPropertyDescriptor(AbortSignal, "any");
   try {
-    stop = start();
+    assert.ok(Reflect.deleteProperty(AbortSignal, "any"));
+    const stop = start();
+    requests[0].resolve(Response.json("ok"));
+    await setImmediate();
+    stop();
+    assert.deepEqual(events, ["ok"]);
   } finally {
-    AbortSignal.timeout = original;
+    if (original) Object.defineProperty(AbortSignal, "any", original);
   }
-  assert.equal(duration, 15000);
-  timeout.abort(new DOMException("Timed out", "TimeoutError"));
-  assert.equal(requests[0].signal.aborted, true);
-  requests[0].resolve(Response.json("late"));
-  await setImmediate();
-  clock.tick!();
-  requests[1].resolve(Response.json("ok"));
-  await setImmediate();
-  assert.deepEqual(events, ["failure", "ok"]);
-  stop();
+});
+
+test("a pending request fails after 15 seconds and the next poll recovers", async () => {
+  const { start, requests, clock, events } = harness();
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const stop = start();
+    mock.timers.tick(14999);
+    assert.equal(requests[0].signal.aborted, false);
+    mock.timers.tick(1);
+    await setImmediate();
+    assert.equal(requests[0].signal.aborted, true);
+    assert.deepEqual(events, ["failure"]);
+    clock.tick!();
+    requests[1].resolve(Response.json("ok"));
+    await setImmediate();
+    assert.deepEqual(events, ["failure", "ok"]);
+    stop();
+  } finally {
+    mock.timers.reset();
+  }
 });
