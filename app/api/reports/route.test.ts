@@ -5,7 +5,7 @@ import { GET as getDetail } from "./[id]/route";
 import { GET as getList } from "./route";
 
 test("the list returns a JSON 400 with no-store for invalid filters", async () => {
-  for (const query of ["severity=urgent", "hours=Infinity", "since=12/01/2026"]) {
+  for (const query of ["village=malegudda,unknown", "severity=urgent", "hours=Infinity", "since=12/01/2026"]) {
     const response = await getList(new NextRequest(`http://localhost/api/reports?${query}`));
     assert.equal(response.status, 400);
     assert.equal(response.headers.get("Cache-Control"), "no-store");

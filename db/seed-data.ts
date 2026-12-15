@@ -86,11 +86,12 @@ function makeReport(now: number): SeedRow {
   if (type === "sighting") {
     const species = weighted(SIGHTING_SPECIES);
     const inReserve = rand() < 0.45;
-    const place = inReserve ? reservePlace() : villagePlace(["forest-edge", "farmland", "water"]);
+    const place = inReserve ? reservePlace() : villagePlace(["forest-edge", "farmland", "water", "residential"]);
+    const residential = place.zone.endsWith("-residential");
     const big = ["tiger", "leopard", "asian_elephant", "sloth_bear"].includes(species);
-    const severity: Severity = inReserve ? "low" : big ? (place.zone.endsWith("residential") ? "critical" : "high") : "low";
+    const severity: Severity = inReserve ? "low" : big ? (residential ? "critical" : "high") : "low";
     const source = weighted<Source>([["camera_trap", inReserve ? 5 : 1], ["ranger", 3], ["villager_call", inReserve ? 0 : 4]]);
-    const where = inReserve ? "on the reserve track" : place.zone.endsWith("water") ? "at the tank bund" : "near the forest edge";
+    const where = inReserve ? "on the reserve track" : place.zone.endsWith("water") ? "at the tank bund" : residential ? "near houses" : "near the forest edge";
     return { ...base, type, species, ...place, severity, source, summary: `${NAMES[species]} seen ${where}.`, status: "new", reported_at: reportedAt };
   }
   if (type === "conflict") {

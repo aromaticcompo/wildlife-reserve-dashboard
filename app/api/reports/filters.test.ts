@@ -34,11 +34,18 @@ test("times are normalised to ISO and bad ones rejected", () => {
   }
 });
 
+test("scalar filters reject repeated keys", () => {
+  for (const query of ["hours=24&hours=bad", "since=2026-01-01&since=bad", "until=2026-01-01&until=2026-01-01"]) {
+    assert.throws(() => p(query), BadRequest);
+  }
+});
+
 test("hours overrides since and must be positive", () => {
   const before = Date.now();
   const since = Date.parse(p("since=2020-01-01&hours=24").since!);
   assert.ok(Math.abs(since - (before - 86_400_000)) < 5_000);
-  for (const bad of ["0", "-3", "abc", "Infinity", "1e20", "20000000"]) {
+  assert.ok(p("hours=1.5").since);
+  for (const bad of ["", "0x18", "0b11", "1e2", "0", "-3", "abc", "Infinity", "1e20", "20000000"]) {
     assert.throws(() => p(`hours=${bad}`), BadRequest);
   }
 });

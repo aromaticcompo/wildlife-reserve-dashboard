@@ -10,11 +10,23 @@ import { NextRequest } from "next/server";
 import postgres from "postgres";
 import { GET as getDetail } from "../app/api/reports/[id]/route";
 import { GET as getList } from "../app/api/reports/route";
-import type { Report } from "../lib/types";
+import { HAZARDS, SPECIES, type Report } from "../lib/types";
 
 const url = process.env.TEST_DATABASE_URL;
 
+const schema = readFileSync(join(import.meta.dirname, "schema.sql"), "utf8");
+
+test("schema membership checks match the shared species and hazards", () => {
+  for (const [field, allowed] of [["species", SPECIES], ["hazard", HAZARDS]] as const) {
+    const values = schema.match(new RegExp(field + "\\s+in\\s*\\(([^)]+)\\)", "i"))?.[1];
+    assert.ok(values, field);
+    assert.deepEqual(values.split(",").map((v) => v.trim()).sort(), allowed.map((v) => `'${v}'`).sort());
+  }
+});
+
 describe("reports database", { skip: url ? false : "TEST_DATABASE_URL not set" }, () => {
+  const seed = (...args: string[]) =>
+    promisify(execFile)(process.execPath, ["--import", "tsx", join(import.meta.dirname, "seed.mts"), ...args]);
   let raw: postgres.Sql;
   let listReports: typeof import("./reports").listReports;
   let getReport: typeof import("./reports").getReport;
@@ -23,10 +35,9 @@ describe("reports database", { skip: url ? false : "TEST_DATABASE_URL not set" }
   before(async () => {
     process.env.DATABASE_URL = url; // lib/db reads this
     raw = postgres(url!, { max: 1, onnotice: () => {} });
-    const schema = readFileSync(join(import.meta.dirname, "schema.sql"), "utf8");
     await raw.unsafe(schema);
     await raw.unsafe(schema); // must be safe to re-run
-    await promisify(execFile)(process.execPath, ["--import", "tsx", join(import.meta.dirname, "seed.mts")]);
+    await seed("--reset");
     ({ listReports, getReport } = await import("./reports"));
     all = await listReports();
   });
@@ -35,6 +46,13 @@ describe("reports database", { skip: url ? false : "TEST_DATABASE_URL not set" }
     await raw?.end();
     const { sql } = await import("../lib/db");
     await sql().end();
+  });
+
+  test("seeding without --reset refuses to overwrite reports and histories", async () => {
+    const before = await getReport(all[0].id);
+    await assert.rejects(seed(), /Refusing to seed.*--reset/);
+    assert.deepEqual(await listReports(), all);
+    assert.deepEqual(await getReport(all[0].id), before);
   });
 
   test("lists every report, newest first, mapped to the shared type", () => {
@@ -68,7 +86,8 @@ describe("reports database", { skip: url ? false : "TEST_DATABASE_URL not set" }
 
   test("getReport returns the timeline in order, and null when missing", async () => {
     const r = all.find((x) => x.status === "resolved")!;
-    const full = (await getReport(r.id))!;
+    const full = (await getReport(r.id.toUpperCase()))!;
+    assert.ok(full.events.every((event) => event.reportId === full.id));
     assert.deepEqual(full.events.map((e) => e.status), ["new", "acknowledged", "responding", "resolved"]);
     assert.ok(full.events.every((event, i) => i === 0 || event.at >= full.events[i - 1].at));
     assert.equal(await getReport("00000000-0000-0000-0000-000000000000"), null);
@@ -136,11 +155,32 @@ describe("reports database", { skip: url ? false : "TEST_DATABASE_URL not set" }
     }
   });
 
-  test("the database rejects reports missing their type's fields", async () => {
+  test("the database rejects missing, incompatible and invalid fields independently", async () => {
     const base = { zone: "x", lng: 76.2, lat: 11.9, severity: "low", source: "ranger" };
-    await assert.rejects(raw`insert into reports ${raw({ ...base, type: "crop_damage", species: "gaur" })}`, /crop_damage_fields/);
-    await assert.rejects(raw`insert into reports ${raw({ ...base, type: "disaster" })}`, /disaster_fields/);
-    await assert.rejects(raw`insert into reports ${raw({ ...base, type: "sighting" })}`, /animal_fields/);
-    await assert.rejects(raw`insert into reports ${raw({ ...base, type: "sighting", species: "gaur", lat: 120 })}`, /check/);
+    const sighting = { type: "sighting", species: "gaur" };
+    const crop = { ...sighting, type: "crop_damage", crop: "rice", area_acres: 1 };
+    const disaster = { type: "disaster", hazard: "flood", affected_zones: ["x"] };
+    const reject = (fields: Record<string, string | number | string[] | null>, constraint: RegExp) =>
+      assert.rejects(raw`insert into reports ${raw({ ...base, ...fields })}`, constraint);
+
+    await reject({ type: "sighting" }, /animal_fields/);
+    await reject({ type: "conflict" }, /animal_fields/);
+    await reject({ ...crop, species: null }, /animal_fields/);
+    await reject({ ...disaster, species: "gaur" }, /animal_fields/);
+    await reject({ ...crop, crop: null }, /crop_damage_fields/);
+    await reject({ ...crop, crop: "" }, /crop_damage_fields/);
+    for (const area_acres of [null, 0, -1, "NaN"]) {
+      await reject({ ...crop, area_acres }, /crop_damage_fields/);
+    }
+    await reject({ ...sighting, crop: "rice" }, /crop_damage_fields/);
+    await reject({ ...sighting, area_acres: 1 }, /crop_damage_fields/);
+    await reject({ ...disaster, hazard: null }, /disaster_fields/);
+    await reject({ ...disaster, affected_zones: [] }, /disaster_fields/);
+    await reject({ ...sighting, hazard: "flood" }, /disaster_fields/);
+    await reject({ ...sighting, affected_zones: ["x"] }, /disaster_fields/);
+    await reject({ ...sighting, species: "unknown" }, /valid_species/);
+    await reject({ ...disaster, hazard: "unknown" }, /valid_hazard/);
+    await reject({ ...sighting, lat: 120 }, /reports_lat_check/);
+    await reject({ ...sighting, lng: 181 }, /reports_lng_check/);
   });
 });

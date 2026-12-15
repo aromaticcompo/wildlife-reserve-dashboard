@@ -33,12 +33,23 @@ create table if not exists reports (
   updated_at      timestamptz   not null default now(),
   created_by_id   text,
   created_by_name text,
+  constraint valid_species check (species in (
+    'tiger', 'leopard', 'asian_elephant', 'gaur', 'sloth_bear', 'dhole',
+    'sambar', 'chital', 'wild_boar', 'mugger_crocodile', 'king_cobra', 'indian_peafowl'
+  )),
+  constraint valid_hazard check (hazard in (
+    'flash_flood', 'flood', 'erosion_landslide', 'earthquake'
+  )),
+  constraint animal_fields check ((species is not null) = (type <> 'disaster')),
   constraint crop_damage_fields check (
-    type <> 'crop_damage' or (crop is not null and species is not null)
+    case when type = 'crop_damage' then
+      crop is not null and crop <> '' and
+      area_acres is not null and area_acres > 0 and area_acres <> 'NaN'::numeric
+    else crop is null and area_acres is null end
   ),
-  constraint disaster_fields check (type <> 'disaster' or hazard is not null),
-  constraint animal_fields check (
-    type not in ('sighting', 'conflict') or species is not null
+  constraint disaster_fields check (
+    (hazard is not null) = (type = 'disaster') and
+    (cardinality(affected_zones) > 0) = (type = 'disaster')
   )
 );
 

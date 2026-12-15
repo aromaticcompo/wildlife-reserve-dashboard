@@ -64,6 +64,7 @@ test("type-specific fields are filled exactly when they should be", () => {
 
 test("covers every report type and a live-looking mix of statuses", () => {
   for (const t of REPORT_TYPES) assert.ok(reports.some((r) => r.row.type === t), t);
+  for (const status of STATUSES) assert.ok(reports.some(({ row }) => row.status === status), status);
   const resolved = reports.filter((r) => r.row.status === "resolved").length;
   const open = reports.length - resolved;
   assert.ok(open >= reports.length / 3, `only ${open} open reports`);
