@@ -30,3 +30,12 @@ test("accepts only adjacent and current steps, including spaced codes", () => {
   }
   for (const code of ["12345", "abcdef", "1234567"]) assert.equal(checkCode(secret, code), null);
 });
+
+for (const offset of [0, -1, 1, -2, 2]) {
+  test(`checkCode ${Math.abs(offset) <= 1 ? "matches" : "rejects"} step offset ${offset}`, () => {
+    const current = 123456;
+    const step = current + offset;
+    assert.equal(checkCode(secret, totp(secret, step), current * 30_000),
+      Math.abs(offset) <= 1 ? step : null);
+  });
+}

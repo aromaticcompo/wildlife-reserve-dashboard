@@ -1,4 +1,5 @@
 import "server-only";
+import type { ISql } from "postgres";
 import { sql } from "@/lib/db";
 import type { Report, ReportFilters, ReportWithEvents, StaffRef, Status, StatusEvent } from "@/lib/types";
 
@@ -41,7 +42,10 @@ export async function listReports(f: ReportFilters = {}, limit = 500): Promise<R
 
 /** One report with its status timeline, or null. */
 export async function getReport(id: string): Promise<ReportWithEvents | null> {
-  const db = sql();
+  return readReport(sql(), id);
+}
+
+async function readReport(db: ISql, id: string): Promise<ReportWithEvents | null> {
   const [row] = await db<ReportRow[]>`select * from reports where id = ${id}`;
   if (!row) return null;
   const events = await db<{ id: string; status: StatusEvent["status"]; at: Date; by_id: string | null; by_name: string | null; note: string | null }[]>`
@@ -56,15 +60,19 @@ export async function getReport(id: string): Promise<ReportWithEvents | null> {
 }
 
 export async function setReportStatus(id: string, status: Status, staff: StaffRef) {
-  const result = await sql().begin(async (tx) => {
+  return sql().begin(async (tx) => {
     const [row] = await tx`select status from reports where id = ${id} for update`;
     if (!row) return "not_found" as const;
+    const [actor] = await tx<StaffRef[]>`select id, name from staff where id = ${staff.id} for key share`;
+    if (!actor) return "forbidden" as const;
     if (row.status === status) return "unchanged" as const;
-    await tx`update reports set status = ${status}, updated_at = now() where id = ${id}`;
-    await tx`insert into report_events (report_id, status, by_id, by_name, note)
-      values (${id}, ${status}, ${staff.id}, ${staff.name}, null)`;
-    return "updated" as const;
+
+    await tx`with changed as (
+      update reports set status = ${status}, updated_at = clock_timestamp() where id = ${id}
+      returning id, status, updated_at as ts
+    )
+    insert into report_events (report_id, status, by_id, by_name, note, at)
+      select id, status, ${actor.id}, ${actor.name}, null, ts from changed`;
+    return (await readReport(tx, id)) ?? "not_found" as const;
   });
-  if (result !== "updated") return result;
-  return (await getReport(id)) ?? "not_found";
 }

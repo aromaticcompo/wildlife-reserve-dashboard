@@ -48,10 +48,12 @@ export function checkCode(secret: string, code: string, now = Date.now()) {
   const digits = code.replaceAll(" ", "");
   if (!/^\d{6}$/.test(digits)) return null;
   const current = Math.floor(now / 30_000);
-  for (const step of [current, current - 1, current + 1]) {
-    if (step >= 0 && timingSafeEqual(Buffer.from(digits), Buffer.from(totp(secret, step)))) return step;
-  }
-  return null;
+  const input = Buffer.from(digits);
+  const steps = [current, current - 1, current + 1];
+  const matches = steps.map((step) =>
+    timingSafeEqual(input, Buffer.from(totp(secret, Math.max(0, step)))) && step >= 0
+  );
+  return steps[matches.indexOf(true)] ?? null;
 }
 
 export function otpauthUrl(name: string, secret: string) {

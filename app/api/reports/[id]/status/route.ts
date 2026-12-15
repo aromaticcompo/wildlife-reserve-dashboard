@@ -24,6 +24,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/report
     const status = STATUSES.find((value) => value === body?.status);
     if (!status) return error(400, "Invalid status.");
     const report = await setReportStatus(id, status, staff);
+    if (report === "forbidden") return error(401, "Sign in to change reports.");
     if (report === "not_found") return error(404, "Report not found.");
     if (report === "unchanged") return error(409, "The report already has that status.");
     return Response.json({ report }, { headers });
