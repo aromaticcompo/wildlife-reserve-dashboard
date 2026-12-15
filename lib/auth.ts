@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { staffDirectory } from "@/db/staff";
@@ -22,6 +23,7 @@ export function sessionSecret() {
 export async function currentStaff() {
   const value = (await cookies()).get(cookieName)?.value;
   if (!value || (process.env.SESSION_SECRET?.length ?? 0) < 32) return null;
+  await io(); // readSession reads the clock; keep it at request time.
   return readSession(value, sessionSecret());
 }
 
