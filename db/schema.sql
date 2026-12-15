@@ -69,3 +69,22 @@ create table if not exists report_events (
 );
 
 create index if not exists report_events_report_idx on report_events (report_id, at);
+
+create table if not exists staff (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (char_length(name) between 1 and 60),
+  totp_secret text not null,          -- base32, 20 random bytes
+  last_step  bigint,                  -- last TOTP step used; stops a code being used twice
+  created_at timestamptz not null default now()
+);
+create unique index if not exists staff_name_key on staff (lower(name));
+
+create table if not exists sign_in_attempts (
+  id       bigserial primary key,
+  name_key text not null,             -- lower(trim(name)) as typed, even if no such staff
+  ip       text not null,
+  ok       boolean not null,
+  at       timestamptz not null default now()
+);
+create index if not exists sign_in_attempts_name_idx on sign_in_attempts (name_key, at);
+create index if not exists sign_in_attempts_ip_idx on sign_in_attempts (ip, at);

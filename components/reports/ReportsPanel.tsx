@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import type { Report, ReportWithEvents } from "@/lib/types";
+import type { Report, ReportWithEvents, StaffRef } from "@/lib/types";
+import { StatusButtons } from "./StatusButtons";
 import {
   coordinates, counts, facets, filterReports, groupReports, groups, labels, optionLabel, options,
   place, reportSummary, ranges, readFilters, relativeTime, subject, applyFilterChange, rangeCounts, type FilterChange, type Filters,
@@ -32,7 +33,7 @@ function absolute(iso: string) {
   return new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
-function Detail({ id, close }: { id: string; close: () => void }) {
+function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; close: () => void }) {
   const { snapshot, failed, notFound, retry } = useReports<{ report: ReportWithEvents }>("/api/reports/" + encodeURIComponent(id));
   const row = snapshot?.data.report;
   const back = useRef<HTMLButtonElement>(null);
@@ -54,7 +55,7 @@ function Detail({ id, close }: { id: string; close: () => void }) {
       <h3 className="mb-1 text-lg font-semibold">{subject(row)}</h3>
       <p className="mb-3">{place(row.zone)}</p>
       <Badges row={row} />
-      {/* Issue #14: staff status-change buttons go here. */}
+      {staff && <StatusButtons id={id} status={row.status} retry={retry} />}
       <p className="my-4 whitespace-pre-wrap">{row.summary}</p>
       <dl>
         {row.areaAcres !== null && <><dt>Area damaged</dt><dd>{row.areaAcres} acres</dd></>}
@@ -107,7 +108,7 @@ function FilterControls({ snapshot, filters, update }: {
   </div>;
 }
 
-function Panel() {
+function Panel({ staff }: { staff: StaffRef | null }) {
   const query = useSearchParams();
   const filters = readFilters(query);
   const { reportId, selectReport } = useSelectedReport();
@@ -169,10 +170,10 @@ function Panel() {
           </li>)}</ul>
         </section>)}
     </div>
-    {reportId && <Detail key={reportId} id={reportId} close={() => selectReport(null)} />}
+    {reportId && <Detail staff={staff} key={reportId} id={reportId} close={() => selectReport(null)} />}
   </div>;
 }
 
-export function ReportsPanel() {
-  return <Suspense fallback={<Skeleton />}><Panel /></Suspense>;
+export function ReportsPanel({ staff }: { staff: StaffRef | null }) {
+  return <Suspense fallback={<Skeleton />}><Panel staff={staff} /></Suspense>;
 }
