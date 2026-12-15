@@ -1,0 +1,48 @@
+.panel {
+  position: relative;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.panel :is(button, summary, select, label) { min-height: 44px; }
+.panel :is(button, summary, select) { cursor: pointer; }
+.panel :focus-visible { outline: 2px solid var(--color-forest-700); outline-offset: -2px; }
+.panel :is(button, summary) { color: var(--color-forest-800); font-weight: 600; }
+.panel summary { align-content: center; }
+.panel button:not(.row):hover { text-decoration: underline; }
+.panel select {
+  background: var(--color-page);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding-inline: 8px;
+  margin-block: 4px;
+}
+.panel input { accent-color: var(--color-forest-700); width: 16px; height: 16px; }
+.panel .row {
+  display: block;
+  width: 100%;
+  padding: 12px 4px;
+  text-align: left;
+  font-weight: 400;
+  border-top: 1px solid var(--color-border);
+}
+.panel ul { margin-top: 8px; }
+.row:hover { background: var(--color-page); }
+.panel button:active { background: var(--color-forest-100); }
+.severity { padding: 4px 8px; border-radius: 4px; background: var(--color-page); }
+.severity[data-severity="high"] { background: var(--color-forest-800); color: var(--color-panel); }
+.severity[data-severity="critical"] { background: var(--color-alert); color: var(--color-panel); font-weight: 600; }
+.detail { background: var(--color-panel); }
+.detail dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; }
+.detail dt { color: var(--color-muted); }
+.list[inert] { display: none; }
+@media (min-width: 48rem) {
+  .panel { flex: 1; min-height: 0; overflow: hidden; }
+  .panel :is(button, summary, select, label) { min-height: 36px; }
+  .list, .detail { position: absolute; inset: 0; overflow-y: auto; padding-right: 4px; }
+  .list[inert] { display: block; visibility: hidden; }
+}
+@media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+  .detail { animation: enter 160ms ease-out; }
+}
+@keyframes enter { from { transform: translateX(-100%); } }
