@@ -48,9 +48,10 @@ describe("reports database", { skip: url ? false : "TEST_DATABASE_URL not set" }
     await sql().end();
   });
 
-  test("seeding without --reset refuses to overwrite reports and histories", async () => {
+  test("reseeding without --reset preserves reports and histories", async () => {
     const before = await getReport(all[0].id);
-    await assert.rejects(seed(), /Refusing to seed.*--reset/);
+    const { stdout } = await seed();
+    assert.match(stdout, /already seeded.*npm run db:seed -- --reset/);
     assert.deepEqual(await listReports(), all);
     assert.deepEqual(await getReport(all[0].id), before);
   });

@@ -33,7 +33,8 @@ Reports live in Postgres (Neon, through the Vercel Marketplace). Copy `.env.exam
 
 ```sh
 npm run db:migrate   # create or update the tables; safe to re-run
-npm run db:seed      # replace all reports with ~60 over the past 14 days
+npm run db:seed      # fill an empty table with ~60 reports from the past 14 days. Reruns do nothing.
+npm run db:seed -- --reset  # replace all reports
 ```
 
 API (read-only; writes come with staff sign-in):

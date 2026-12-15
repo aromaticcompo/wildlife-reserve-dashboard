@@ -29,6 +29,5 @@ await sql.end();
 if (seeded) {
   console.log(`Seeded ${reports.length} reports.`);
 } else {
-  console.error("Refusing to seed a nonempty reports table. Run npm run db:seed -- --reset to delete all reports and status histories and reseed.");
-  process.exitCode = 1;
+  console.log("Reports already seeded. Use 'npm run db:seed -- --reset' to replace all reports.");
 }
