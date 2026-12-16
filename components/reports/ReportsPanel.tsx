@@ -41,13 +41,19 @@ function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; clos
   const row = snapshot?.data.report;
   const section = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
+  const ready = Boolean(row || notFound || failed);
+  const handledInitialScroll = useRef(false);
   useEffect(() => {
     back.current?.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    if (!ready || handledInitialScroll.current) return;
+    handledInitialScroll.current = true;
     if (window.matchMedia("(max-width: 47.99rem)").matches) {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       section.current?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
     }
-  }, []);
+  }, [ready]);
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") close();
