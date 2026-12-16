@@ -1,3 +1,4 @@
+import { CROP_INFO, type Crop } from "@/data/crops";
 import { VILLAGES, zoneById } from "@/data/geo";
 import { SPECIES_INFO } from "@/data/species";
 import { SPECIES, REPORT_TYPES, SEVERITIES, STATUSES, type Report, type Species, type Hazard, type Source } from "@/lib/types";
@@ -14,6 +15,7 @@ export const labels: Record<Report["type" | "severity" | "status"] | Species | H
 };
 
 export function cropLabel(crop: string) {
+  if (Object.hasOwn(CROP_INFO, crop)) return CROP_INFO[crop as Crop].name;
   return crop.charAt(0).toUpperCase() + crop.slice(1);
 }
 
