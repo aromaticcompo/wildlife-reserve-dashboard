@@ -2,7 +2,7 @@
 
 Issue #13. Plan approved by the user on 2026-12-16. Decisions (user, all five recommendations):
 1. **Demo data:** keep the live data as it is: about 60 seed reports (seeded 2026-12-15) plus the simulator's steady stream. **No reseed, no database writes.**
-2. **Screenshots:** four real states taken from production by Claude with Playwright at `deviceScaleFactor: 2`, then compressed: desktop overview (1440×900), an open report's details, the village popup with its crop summary, and the phone layout (375×812). No faked states.
+2. **Screenshots:** four real states taken from production by Claude with Playwright at `deviceScaleFactor: 2`, resized (1600 px wide, phone 750) and saved as JPEG quality 80 (palette PNGs were 600-750 KB): desktop overview (1440×900), an open report's details, the village popup with its crop summary, and the phone layout (375×812). No faked states.
 3. **README shape:** restructure the top for visitors (one-line pitch, live link, screenshots, short feature list), then the existing developer sections with the stale parts fixed. Plain prose: no badges, emoji, marketing words, middle dots or tracked caps.
 4. **Deploy config:** change nothing. Document what is set and why.
 5. **Domain:** keep `wildlife-reserve-dashboard.vercel.app`.
@@ -35,10 +35,10 @@ Out: any code, config, env var, domain, schedule or database change. No restyle 
 1. `# Wildlife reserve dashboard`, then a one-line pitch: what it is and who it is for (forest staff log reports; visitors view them on a satellite map). All place names are fictional: keep saying so.
 2. **Live link:** `https://wildlife-reserve-dashboard.vercel.app`. One sentence: visitors can browse without signing in; the data changes on its own every 15 minutes because a simulator adds and advances demo reports.
 3. **Screenshots:** the desktop overview full width, then the other three. Use relative paths and real alt text:
-   - `docs/screenshots/overview.png`: desktop overview
-   - `docs/screenshots/report-details.png`: an open report with its status timeline
-   - `docs/screenshots/village-popup.png`: village popup with its crop damage summary
-   - `docs/screenshots/phone.png`: phone layout
+   - `docs/screenshots/overview.jpg`: desktop overview
+   - `docs/screenshots/report-details.jpg`: an open report with its status timeline
+   - `docs/screenshots/village-popup.jpg`: village popup with its crop damage summary
+   - `docs/screenshots/phone.jpg`: phone layout
    Keep each caption short and literal. The phone shot can sit at a fixed `width` with an HTML `<img>` so it does not fill the page.
 4. **Features** (short list, one line each, every item checked against the code):
    - Satellite map of the reserve edge, with village, farmland, forest-edge and corridor zones.
@@ -63,7 +63,7 @@ Wording: plain, short sentences, second person or neutral. No "powerful", "seaml
 | File | What it does |
 |---|---|
 | `README.md` | Rewritten per the outline above. |
-| `docs/screenshots/overview.png`, `report-details.png`, `village-popup.png`, `phone.png` | Added by Claude from production. Each under about 400 KB. No secrets, no flash banner unless intended (none here). |
+| `docs/screenshots/overview.jpg`, `report-details.jpg`, `village-popup.jpg`, `phone.jpg` | Added by Claude from production. Each under about 400 KB. No secrets, no flash banner unless intended (none here). |
 
 No other files.
 
