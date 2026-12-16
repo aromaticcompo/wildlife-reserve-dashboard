@@ -1,5 +1,5 @@
-import postgres from "postgres";
 import { newSecret, otpauthUrl } from "../lib/totp";
+import { connect } from "./connect";
 
 async function main() {
   const [command, rawName, ...extra] = process.argv.slice(2);
@@ -13,7 +13,7 @@ async function main() {
   }
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  const db = postgres(url, { max: 1 });
+  const db = connect(url, { max: 1 });
   try {
     if (command === "list") {
       const rows = await db`select name, created_at from staff order by lower(name)`;

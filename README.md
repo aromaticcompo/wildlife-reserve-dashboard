@@ -49,6 +49,7 @@ Use Node.js 22 or newer, npm and a PostgreSQL development database. Satellite im
 - `DATABASE_URL` is the PostgreSQL connection string from your database provider. The server and database scripts use it.
 - `NEXT_PUBLIC_MAPTILER_KEY` is a public key from MapTiler. The browser uses it to fetch satellite tiles.
 - `SESSION_SECRET` is a private random value you generate to sign staff sessions. Visitors can browse without it.
+- `DATABASE_TRANSPORT` is optional and for local use only. Set it to `websocket` to reach a Neon database over port 443 when your network blocks Postgres port 5432.
 
 ## Scripts
 
