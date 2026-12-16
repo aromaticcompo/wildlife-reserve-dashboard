@@ -13,7 +13,16 @@ const messageClass = "pointer-events-auto max-w-sm break-words border border-bor
 
 export function MapMessage({ children }: { children: ReactNode }) {
   const stack = useContext(MapMessages);
-  return stack && createPortal(<p role="status" className={messageClass}>{children}</p>, stack);
+  return stack && createPortal(<MessageStatus>{children}</MessageStatus>, stack);
+}
+
+function MessageStatus({ children }: { children: ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <p role="status" className={messageClass}>{mounted ? children : null}</p>;
 }
 
 interface Props {
@@ -121,7 +130,7 @@ export default function SatelliteMap({ children, className = "relative" }: Props
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <div ref={setStack} className="absolute left-3 right-3 bottom-10 z-10 flex flex-col items-start gap-2 pointer-events-none">
+      <div ref={setStack} className="absolute left-3 right-3 bottom-10 z-1 max-h-[50%] overflow-y-auto flex flex-col items-start gap-2 pointer-events-none">
         <p role="status" className={messageClass}>{message}</p>
       </div>
       <MapMessages value={stack}>

@@ -81,12 +81,19 @@ function Pins({ map, staff }: { map: Map; staff: boolean }) {
   const search = useSearchParams();
   const selected = validReportId(search.get("report"));
   const { snapshot, failed, retry } = useReports<{ reports: Report[] }>("/api/reports", true);
-  const [drawn, setDrawn] = useState(false);
+  const [draw, setDraw] = useState<{ map: Map; status: "drawn" | "error" } | null>(null);
+  const status = draw?.map === map ? draw.status : null;
   const followed = useRef<string | null>(null);
 
   // Add pins above GeographyLayer's labels before listeners and data need the sources.
   useEffect(() => {
+    const errors = map.on("error", event => {
+      if ("sourceId" in event && event.sourceId === PINS) {
+        setDraw(previous => previous?.map === map ? previous : { map, status: "error" });
+      }
+    });
     addLayers(map);
+    return () => errors.unsubscribe();
   }, [map]);
 
   useEffect(() => {
@@ -161,21 +168,24 @@ function Pins({ map, staff }: { map: Map; staff: boolean }) {
   }, [map, search, selected, snapshot]);
 
   useEffect(() => {
-    if (!snapshot || drawn) return;
+    if (!snapshot || status) return;
     function onRender() {
-      if (map.isSourceLoaded(PINS)) setDrawn(true);
+      if (map.isSourceLoaded(PINS)) {
+        // MapLibre can report a failed source as loaded on the next render.
+        setDraw(previous => previous?.map === map ? previous : { map, status: "drawn" });
+      }
     }
     map.on("render", onRender);
     return () => { map.off("render", onRender); };
-  }, [map, snapshot, drawn]);
+  }, [map, snapshot, status]);
 
   return <>
     <Legend map={map} />
     <MapMessage>
-      {failed && !snapshot ? <>
+      {status === "error" ? "Report pins could not be drawn." : failed && !snapshot ? <>
         Report pins could not load.{" "}
         <button type="button" onClick={retry} className="font-semibold text-forest-800 underline min-h-11">Retry</button>
-      </> : drawn ? null : "Loading reports…"}
+      </> : status === "drawn" ? null : "Loading reports…"}
     </MapMessage>
   </>;
 }
