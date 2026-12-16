@@ -20,7 +20,24 @@ export function resetFakeMaps(): void {
   fakeMaps.length = 0;
 }
 
+export const HIT_LAYER = "village-hit-areas";
+
+export function fireVillageEvent(fakeMap: FakeMap, type: "mousemove" | "click", villageIndex: number) {
+  const village = VILLAGES[villageIndex];
+  const point = fakeMap.project(village.label);
+  fakeMap.fire(
+    type,
+    {
+      point,
+      features: [{ properties: { id: village.id } }],
+      type,
+    },
+    HIT_LAYER,
+  );
+}
+
 export class FakeMap {
+  private hit?: { layerId: string; features: FakeMap["renderedFeatures"] };
   readonly options: unknown;
   readonly controls: Array<{ control: unknown; position?: string }> = [];
   readonly touchZoomRotate = { disableRotation() {} };
@@ -69,11 +86,22 @@ export class FakeMap {
   }
 
   fire(type: string, event: MapEventPayload = {}, layerId?: string): this {
-    const key = layerId ? `${type}:${layerId}` : type;
-    const group = this.listeners.get(key);
-    if (!group) return this;
+    const previousHit = this.hit;
     const payload: MapEventPayload = { type, ...event };
-    for (const fn of [...group]) fn(payload);
+    this.hit = layerId && Array.isArray(event.features)
+      ? { layerId, features: event.features }
+      : undefined;
+    try {
+      const general = [...(this.listeners.get(type) ?? [])];
+      if (layerId) {
+        for (const fn of [...(this.listeners.get(`${type}:${layerId}`) ?? [])]) fn(payload);
+        // MapLibre removes delegated features before calling ordinary listeners.
+        delete payload.features;
+      }
+      for (const fn of general) fn(payload);
+    } finally {
+      this.hit = previousHit;
+    }
     return this;
   }
 
@@ -132,7 +160,10 @@ export class FakeMap {
     return this;
   }
 
-  queryRenderedFeatures(): Array<{ properties: Record<string, unknown> }> {
+  queryRenderedFeatures(_point?: unknown, options?: { layers?: string[] }) {
+    if (this.hit && (!options?.layers || options.layers.includes(this.hit.layerId))) {
+      return this.hit.features;
+    }
     return this.renderedFeatures;
   }
 
@@ -230,6 +261,8 @@ function normalizeUrl(input: RequestInfo | URL): string {
   return raw.startsWith("http://localhost") ? raw.slice("http://localhost".length) || "/" : raw;
 }
 
+const fetchStubOwners = new WeakSet<Pick<TestContext, "after">>();
+
 export function stubFetch(
   t: Pick<TestContext, "after">,
   routes: Record<string, ScriptedResponse[]>,
@@ -238,8 +271,16 @@ export function stubFetch(
     Object.entries(routes).map(([url, list]) => [url, [...list]]),
   );
   const calls: RecordedFetch[] = [];
-  const previousGlobalFetch = globalThis.fetch;
-  const previousWindowFetch = window.fetch;
+  if (!fetchStubOwners.has(t)) {
+    const previousGlobalFetch = globalThis.fetch;
+    const previousWindowFetch = window.fetch;
+    fetchStubOwners.add(t);
+    t.after(() => {
+      globalThis.fetch = previousGlobalFetch;
+      window.fetch = previousWindowFetch;
+      fetchStubOwners.delete(t);
+    });
+  }
 
   const scripted: typeof fetch = async (input, init) => {
     const url = normalizeUrl(input);
@@ -258,10 +299,6 @@ export function stubFetch(
 
   globalThis.fetch = scripted;
   window.fetch = scripted;
-  t.after(() => {
-    globalThis.fetch = previousGlobalFetch;
-    window.fetch = previousWindowFetch;
-  });
 
   return { calls };
 }

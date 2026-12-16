@@ -93,23 +93,43 @@ test("4. Missing NEXT_PUBLIC_MAPTILER_KEY shows guidance and creates no map", as
 test("5. Satellite source errors distinguish refused keys from temporary unavailability", async (t) => {
   setupTestEnv(t);
 
-  render(<SatelliteMap />);
-  await flush();
-  const firstMap = fakeMaps[0];
-  act(() => {
-    firstMap.fire("load");
-    firstMap.fire("error", { sourceId: "satellite", error: { status: 503 } });
-  });
-  assert.match(screen.getByRole("status").textContent ?? "", /unavailable/i);
+  const status = () => screen.getByRole("status").textContent ?? "";
+  for (const code of [503, 404]) {
+    render(<SatelliteMap />);
+    await flush();
+    const firstMap = fakeMaps[0];
+    act(() => {
+      firstMap.fire("load");
+      firstMap.fire("error", { sourceId: "roads", error: { status: 401 } });
+    });
+    assert.equal(status(), "");
 
-  act(() => {
-    firstMap.fire("sourcedata", { sourceId: "satellite", tile: { state: "loaded" } });
-  });
-  assert.equal(screen.getByRole("status").textContent, "");
+    act(() => {
+      firstMap.fire("error", { sourceId: "satellite", error: { status: code } });
+    });
+    const warning = status();
+    assert.match(warning, /unavailable/i);
 
-  cleanup();
-  await flush();
-  resetFakeMaps();
+    for (const event of [
+      { sourceId: "roads", tile: { state: "loaded" } },
+      { sourceId: "satellite", sourceDataType: "metadata" },
+      { sourceId: "satellite", tile: { state: "loading" } },
+    ]) {
+      act(() => {
+        firstMap.fire("sourcedata", event);
+      });
+      assert.equal(status(), warning);
+    }
+
+    act(() => {
+      firstMap.fire("sourcedata", { sourceId: "satellite", tile: { state: "loaded" } });
+    });
+    assert.equal(status(), "");
+
+    cleanup();
+    await flush();
+    resetFakeMaps();
+  }
 
   render(<SatelliteMap />);
   await flush();
