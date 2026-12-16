@@ -60,7 +60,9 @@ Use Node.js 22 or newer, npm and a PostgreSQL development database. Satellite im
 | `npm run start` | Serve the production build. |
 | `npm run lint` | Run ESLint. |
 | `npm run typecheck` | Generate Next.js types and check TypeScript without emitting JavaScript. |
-| `npm test` | Run the TypeScript tests with the Node.js test runner. |
+| `npm test` | Run all tests: `test:server`, then `test:dom`. CI runs this. |
+| `npm run test:server` | Run the server and logic tests (`*.test.ts`) with the Node.js test runner. |
+| `npm run test:dom` | Run the component tests (`*.dom.test.tsx`) in jsdom with a fake MapLibre; no network or database. |
 | `npm run staff -- list` | List staff. The same script also supports `add` and `remove`. |
 | `npm run db:migrate` | Apply the PostgreSQL schema. |
 | `npm run db:seed` | Populate an empty reports table. |

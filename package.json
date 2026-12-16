@@ -14,7 +14,9 @@
     "staff": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/staff.mts",
     "db:migrate": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/migrate.mts",
     "db:seed": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/seed.mts",
-    "test": "tsx --conditions=react-server --test \"**/*.test.ts\""
+    "test": "npm run test:server && npm run test:dom",
+    "test:server": "tsx --conditions=react-server --test \"**/*.test.ts\"",
+    "test:dom": "tsx --experimental-test-module-mocks --import ./test/dom/setup.mjs --test \"**/*.dom.test.tsx\""
   },
   "dependencies": {
     "@vercel/schedules": "0.0.4",
@@ -28,12 +30,14 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/ws": "^8.18.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "jsdom": "^31.3.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5"

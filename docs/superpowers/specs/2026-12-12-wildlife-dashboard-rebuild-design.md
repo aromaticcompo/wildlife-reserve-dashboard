@@ -149,7 +149,7 @@ Claude plans, writes each task's prompt, reviews the diff and checks the result.
 
 The feature list above is frozen once this doc is approved. New ideas go on the later list.
 
-**Later list:** the helpline (phone number and call intake), 3D terrain view, multiple languages, staff roles, real weather and seismic feeds, SMS alerts. Done from this list: local database access over port 443 (#17), an opt-in WebSocket transport for postgres.js (`DATABASE_TRANSPORT=websocket`).
+**Later list:** the helpline (phone number and call intake), 3D terrain view, multiple languages, staff roles, real weather and seismic feeds, SMS alerts. Done from this list: local database access over port 443 (#17), an opt-in WebSocket transport for postgres.js (`DATABASE_TRANSPORT=websocket`). Component tests with a DOM for the map, reports panel and village popup (#19).
 
 ## Left to the builder
 
