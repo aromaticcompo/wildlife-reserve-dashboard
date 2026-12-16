@@ -4,7 +4,8 @@ import { ReportForm } from "../report-form/ReportForm";
 import { logHref } from "../report-form/place";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import type { Report, ReportWithEvents, StaffRef } from "@/lib/types";
+import { SpeciesIcon } from "../species/SpeciesIcon";
+import type { Species, Report, ReportWithEvents, StaffRef } from "@/lib/types";
 import { StatusButtons } from "./StatusButtons";
 import {
   coordinates, counts, facets, filterReports, groupReports, groups, labels, optionLabel, options,
@@ -54,7 +55,7 @@ function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; clos
     <button ref={back} onClick={close}>Back to reports</button>
     {notFound ? <p role="alert">Report not found</p> : failed ? <Failure retry={retry} /> : !row ? <Skeleton /> : <>
       <p className="mt-3 text-muted">{labels[row.type]}</p>
-      <h3 className="mb-1 text-lg font-semibold">{subject(row)}</h3>
+      <h3 className="mb-1 text-lg font-semibold">{row.species && <><SpeciesIcon species={row.species} /> </>}{subject(row)}</h3>
       <p className="mb-3">{place(row.zone)}</p>
       <Badges row={row} />
       {staff && <StatusButtons id={id} status={row.status} retry={retry} />}
@@ -103,6 +104,7 @@ function FilterControls({ snapshot, filters, update }: {
           <input type="checkbox" checked={selected.includes(value)} onChange={e => update({
             key, value, checked: e.target.checked,
           })} />
+          {key === "species" && <SpeciesIcon species={value as Species} />}
           {optionLabel(value)} <span className="ml-auto text-muted">{totals ? totals.get(value) ?? 0 : "unavailable"}</span>
         </label>)}
       </details>;
@@ -171,7 +173,7 @@ function Panel({ staff }: { staff: StaffRef | null }) {
               trigger.current = event.currentTarget;
               selectReport(row.id);
             }}>
-              <span className="block truncate font-semibold text-forest-900">{subject(row)}</span>
+              <span className="block truncate font-semibold text-forest-900">{row.species && <><SpeciesIcon species={row.species} /> </>}{subject(row)}</span>
               <span className="block text-muted">{place(row.zone)}</span>
               <span className="mt-2 flex flex-wrap items-center justify-between gap-1">
                 <Badges row={row} />

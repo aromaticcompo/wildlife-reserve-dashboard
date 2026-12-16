@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import { SpeciesIcon } from "../species/SpeciesIcon";
+import { SPECIES_INFO } from "@/data/species";
 import { CROPS, HAZARDS, REPORT_TYPES, SEVERITIES, SOURCES, SPECIES } from "@/lib/types";
 import { coordinates, cropLabel, labels, optionLabel, place } from "../reports/helpers";
 import { replaceQuery } from "../reports/useSelectedReport";
@@ -11,6 +13,22 @@ const choices = zoneChoices();
 const failure = "The report could not be saved. Try again.";
 const row = "flex min-h-11! cursor-pointer items-center gap-2";
 const box = "block w-full! min-h-11! rounded border border-border p-2";
+
+function AnimalSelect({ invalid }: { invalid: boolean }) {
+  const [species, setSpecies] = useState("");
+  const selected = SPECIES.find(id => id === species);
+  return <label>Animal
+    <span className="flex items-center gap-1.5">
+      {selected && <SpeciesIcon species={selected} />}
+      <select className="block w-full min-h-11!" name="species" required value={species}
+        onChange={event => setSpecies(event.target.value)}
+        aria-invalid={invalid || undefined} aria-describedby={invalid ? "species-error" : undefined}>
+        <option value="">Choose…</option>
+        {SPECIES.map(id => <option key={id} value={id}>{SPECIES_INFO[id].name}</option>)}
+      </select>
+    </span>
+  </label>;
+}
 
 export function ReportForm({ onSaved }: { onSaved: () => void }) {
   const query = useSearchParams();
@@ -171,7 +189,10 @@ export function ReportForm({ onSaved }: { onSaved: () => void }) {
         {hint("areaAcres")}
       </div>
     </>}
-    {type && type !== "disaster" && select("species", "Animal", SPECIES)}
+    {type && type !== "disaster" && <div>
+      <AnimalSelect invalid={!!error("species")} />
+      {hint("species")}
+    </div>}
     {type === "disaster" && zone && <>
       {select("hazard", "Hazard", HAZARDS)}
       <fieldset key={zone}>

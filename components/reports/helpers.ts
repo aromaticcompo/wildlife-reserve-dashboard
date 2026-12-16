@@ -1,5 +1,6 @@
 import { VILLAGES, zoneById } from "@/data/geo";
-import { REPORT_TYPES, SEVERITIES, STATUSES, type Report, type Species, type Hazard, type Source } from "@/lib/types";
+import { SPECIES_INFO } from "@/data/species";
+import { SPECIES, REPORT_TYPES, SEVERITIES, STATUSES, type Report, type Species, type Hazard, type Source } from "@/lib/types";
 
 export const labels: Record<Report["type" | "severity" | "status"] | Species | Hazard | Source, string> = {
   sighting: "Wildlife sighting", conflict: "Human–wildlife conflict",
@@ -7,10 +8,8 @@ export const labels: Record<Report["type" | "severity" | "status"] | Species | H
   low: "Low", medium: "Medium", high: "High", critical: "Critical",
   new: "New", acknowledged: "Acknowledged", responding: "Responding", resolved: "Resolved",
   ranger: "Ranger", villager_call: "Villager call", camera_trap: "Camera trap", alert_system: "Alert system",
-  tiger: "Tiger", leopard: "Leopard", asian_elephant: "Asian elephant", gaur: "Gaur",
-  sloth_bear: "Sloth bear", dhole: "Dhole", sambar: "Sambar", chital: "Chital",
-  wild_boar: "Wild boar", mugger_crocodile: "Mugger crocodile", king_cobra: "King cobra",
-  indian_peafowl: "Indian peafowl", flash_flood: "Flash flood", flood: "Flood",
+  ...Object.fromEntries(SPECIES.map(id => [id, SPECIES_INFO[id].name])) as Record<Species, string>,
+  flash_flood: "Flash flood", flood: "Flood",
   erosion_landslide: "Erosion / landslide", earthquake: "Earthquake",
 };
 
@@ -56,10 +55,10 @@ export function place(id: string) {
   return `${villages.get(village ?? "reserve")}, ${zoneLabel(id).toLowerCase()}`;
 }
 
-export const facets = ["type", "severity", "status", "village"] as const;
+export const facets = ["type", "severity", "status", "village", "species"] as const;
 type Facet = typeof facets[number];
 export const options = {
-  type: REPORT_TYPES, severity: SEVERITIES, status: STATUSES, village: [...villages.keys()],
+  type: REPORT_TYPES, severity: SEVERITIES, status: STATUSES, village: [...villages.keys()], species: SPECIES,
 };
 export function optionLabel(value: string) {
   return villages.get(value) ?? labels[value as keyof typeof labels];
@@ -77,7 +76,7 @@ export function readFilters(query: URLSearchParams): Filters {
   const hours = query.get("hours");
   return {
     type: selected("type"), severity: selected("severity"),
-    status: selected("status"), village: selected("village"),
+    status: selected("status"), village: selected("village"), species: selected("species"),
     hours: hours && Object.hasOwn(ranges, hours) ? hours as Filters["hours"] : "168",
   };
 }
@@ -117,11 +116,20 @@ export function applyFilterChange(search: string, change: FilterChange) {
   return writeFilters(query, filters);
 }
 
-export function filterReports(rows: Report[], filters: Filters, now: number, except?: Facet) {
+function facetValue(row: Report, key: Facet) {
+  return key === "village" ? row.village ?? "reserve" : row[key];
+}
+
+type ReportFilters = Pick<Filters, "hours"> & Partial<Record<Facet, string[]>>;
+
+export function filterReports(rows: Report[], filters: ReportFilters, now: number, except?: Facet) {
   const cutoff = filters.hours === "all" ? -Infinity : now - Number(filters.hours) * 3600000;
-  return rows.filter(row => Date.parse(row.reportedAt) >= cutoff && facets.every(key =>
-    key === except || !filters[key].length || filters[key].includes(row[key] ?? "reserve")
-  ));
+  return rows.filter(row => Date.parse(row.reportedAt) >= cutoff && facets.every(key => {
+    const selected = filters[key];
+    if (key === except || !selected?.length) return true;
+    const value = facetValue(row, key);
+    return value !== null && selected.includes(value);
+  }));
 }
 
 export function rangeCounts(rows: Report[], filters: Filters, now: number) {
@@ -133,7 +141,8 @@ export function rangeCounts(rows: Report[], filters: Filters, now: number) {
 export function counts(rows: Report[], filters: Filters, key: Facet, now: number) {
   const result = new Map<string, number>();
   for (const row of filterReports(rows, filters, now, key)) {
-    const value = row[key] ?? "reserve";
+    const value = facetValue(row, key);
+    if (value === null) continue;
     result.set(value, (result.get(value) ?? 0) + 1);
   }
   return result;

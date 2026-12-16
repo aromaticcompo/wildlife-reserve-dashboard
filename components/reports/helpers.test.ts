@@ -114,3 +114,22 @@ test("only UUIDs open a report", () => {
     assert.equal(validReportId(invalid), null);
   }
 });
+
+test("species URL choices round-trip and ignore unknown ids", () => {
+  const filters = read("species=gaur,unknown&species=tiger");
+  assert.deepEqual(filters.species, ["tiger", "gaur"]);
+  const query = writeFilters(new URLSearchParams(), filters);
+  assert.equal(query.get("species"), "tiger,gaur");
+  assert.deepEqual(readFilters(query), filters);
+  assert.deepEqual(read("species=reserve"), read(""));
+});
+
+test("species filtering excludes disasters and counts only animals matching other filters", () => {
+  const tiger: Report = { ...first, id: "5", species: "tiger" };
+  const disaster: Report = { ...first, id: "6", type: "disaster", species: null, hazard: "flood" };
+  const reports = [...rows, tiger, disaster];
+  const filters = read("species=tiger&severity=high");
+  assert.deepEqual(filterReports(reports, filters, now), [tiger]);
+  assert.deepEqual(filterReports(reports, read("species=tiger,asian_elephant"), now), [...rows.slice(0, 3), tiger]);
+  assert.deepEqual([...counts(reports, filters, "species", now)], [["asian_elephant", 2], ["tiger", 1]]);
+});
