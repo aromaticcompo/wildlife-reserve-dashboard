@@ -65,7 +65,7 @@ function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; clos
         {row.affectedZones.length > 0 && <><dt>Affected zones</dt><dd>{row.affectedZones.map(place).join(", ")}</dd></>}
         <dt>Coordinates</dt><dd>{coordinates(row.lat, row.lng)}</dd>
         <dt>Source</dt><dd>{labels[row.source]}</dd>
-        <dt>Logged by</dt><dd>{row.createdBy?.name ?? "Seed data"}</dd>
+        <dt>Logged by</dt><dd>{row.createdBy?.name ?? "Demo data"}</dd>
         <dt>Reported</dt><dd>{absolute(row.reportedAt)}</dd>
         <dt>Updated</dt><dd>{absolute(row.updatedAt)}</dd>
       </dl>
@@ -73,7 +73,7 @@ function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; clos
       <ol className="border-l border-forest-300 pl-3">
         {row.events.map(event => <li key={event.id} className="mb-4">
           <strong>{labels[event.status]}</strong>
-          <div>{event.by?.name ?? "Seed data"}</div>
+          <div>{event.by?.name ?? "Demo data"}</div>
           <time className="block text-muted" dateTime={event.at}>{absolute(event.at)}</time>
           {event.note && <p>{event.note}</p>}
         </li>)}

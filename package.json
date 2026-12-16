@@ -17,6 +17,7 @@
     "test": "tsx --conditions=react-server --test \"**/*.test.ts\""
   },
   "dependencies": {
+    "@vercel/schedules": "0.0.4",
     "maplibre-gl": "^5.24.1",
     "next": "16.5.1",
     "postgres": "^3.4.11",
