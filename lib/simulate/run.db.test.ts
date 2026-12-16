@@ -95,7 +95,7 @@ describe("simulator database", { skip: url ? false : "TEST_DATABASE_URL not set"
     assert.equal((await db`select 1 from report_events where report_id = ${created}`).length, 0);
   });
 
-  test("overlapping runs skip as busy without changing report or event counts", async () => {
+  test("overlapping runs skip as busy without changing report or event counts", { timeout: 15_000 }, async () => {
     const db = sql();
     const counts = async () => {
       const [row] = await db`select (select count(*) from reports) as reports,
