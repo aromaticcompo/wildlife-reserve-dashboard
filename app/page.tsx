@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { AlertZones } from "@/components/alerts/AlertZones";
+import { FlashBanner } from "@/components/alerts/FlashBanner";
 import Link from "next/link";
 import { currentStaff } from "@/lib/auth";
 import { signOut } from "./sign-in/actions";
@@ -45,13 +47,17 @@ export default function Home() {
         <Suspense fallback={null}><StaffMenu /></Suspense>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
-        <main className="relative h-[60vh] md:order-2 md:h-auto md:flex-1">
+        <main className="relative flex h-[60vh] flex-col md:order-2 md:h-auto md:flex-1">
+          <Suspense fallback={null}><FlashBanner /></Suspense>
           <h2 className="sr-only">Map</h2>
-          <SatelliteMap className="absolute inset-0">
-            <GeographyLayer />
-            <GeographySummary />
-            <Suspense fallback={null}><MapControls /></Suspense>
-          </SatelliteMap>
+          <div className="relative flex-1">
+            <SatelliteMap className="absolute inset-0">
+              <GeographyLayer />
+              <Suspense fallback={null}><AlertZones /></Suspense>
+              <GeographySummary />
+              <Suspense fallback={null}><MapControls /></Suspense>
+            </SatelliteMap>
+          </div>
         </main>
         <aside
           aria-labelledby="reports-heading"
