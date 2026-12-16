@@ -14,7 +14,9 @@
     "staff": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/staff.mts",
     "db:migrate": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/migrate.mts",
     "db:seed": "tsx --network-family-autoselection-attempt-timeout=3000 --env-file-if-exists=.env.local db/seed.mts",
-    "test": "tsx --conditions=react-server --test \"**/*.test.ts\""
+    "test": "npm run test:server && npm run test:dom",
+    "test:server": "tsx --conditions=react-server --test \"**/*.test.ts\"",
+    "test:dom": "tsx --experimental-test-module-mocks --import ./test/dom/setup.mjs --test \"**/*.dom.test.tsx\""
   },
   "dependencies": {
     "@vercel/schedules": "0.0.4",
