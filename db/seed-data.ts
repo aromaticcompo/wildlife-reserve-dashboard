@@ -14,24 +14,27 @@ import { RESERVE_ZONES, SEED_VILLAGES, VILLAGE_ZONE_KINDS } from "./seed-places"
 
 export const SEED_COUNT = 60;
 export const SEED_DAYS = 14;
-const DAYS = SEED_DAYS;
+type Random = () => number;
 
 // Small seeded PRNG (mulberry32) so runs are repeatable.
-let state = 0;
-function rand(): number {
-  state = (state + 0x6d2b79f5) | 0;
-  let t = Math.imul(state ^ (state >>> 15), 1 | state);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+export function mulberry32(seed: number): Random {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
-const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
-function weighted<T>(pairs: [T, number][]): T {
+
+const pick = <T,>(rand: Random, xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
+export function weighted<T>(rand: Random, pairs: [T, number][]): T {
   let r = rand() * pairs.reduce((s, [, w]) => s + w, 0);
   for (const [v, w] of pairs) if ((r -= w) < 0) return v;
   return pairs[pairs.length - 1][0];
 }
 
-function placeIn(zone: string): Place {
+function placeIn(rand: Random, zone: string): Place {
   const feature = zoneById(zone);
   if (!feature) throw new Error(`Unknown zone ${zone}`);
   const vertices = polygons(feature.geometry).flat(2);
@@ -77,13 +80,13 @@ const HAZARD_NAMES: Record<Hazard, string> = {
 };
 
 interface Place { village: string | null; zone: string; lng: number; lat: number }
-function villagePlace(kinds: readonly string[]): Place {
-  const v = pick(SEED_VILLAGES);
-  const kind = pick(kinds);
-  return placeIn(`${v.id}-${kind}`);
+function villagePlace(rand: Random, kinds: readonly string[]): Place {
+  const v = pick(rand, SEED_VILLAGES);
+  const kind = pick(rand, kinds);
+  return placeIn(rand, `${v.id}-${kind}`);
 }
-function reservePlace(): Place {
-  return placeIn(pick(RESERVE_ZONES).id);
+function reservePlace(rand: Random): Place {
+  return placeIn(rand, pick(rand, RESERVE_ZONES).id);
 }
 
 export interface SeedRow {
@@ -93,49 +96,53 @@ export interface SeedRow {
   summary: string; reported_at: Date;
 }
 
-function makeReport(now: number): SeedRow {
-  const type = weighted<ReportType>([["sighting", 24], ["crop_damage", 16], ["conflict", 14], ["disaster", 4]]);
-  const reportedAt = new Date(now - Math.pow(rand(), 1.3) * DAYS * 86_400_000);
+export function makeReport(
+  now: number,
+  rand: Random,
+  opts: { typeWeights?: [ReportType, number][]; maxAgeDays?: number } = {},
+): SeedRow {
+  const type = weighted<ReportType>(rand, opts.typeWeights ?? [["sighting", 24], ["crop_damage", 16], ["conflict", 14], ["disaster", 4]]);
+  const reportedAt = new Date(now - Math.pow(rand(), 1.3) * (opts.maxAgeDays ?? SEED_DAYS) * 86_400_000);
   const base = { crop: null, area_acres: null, hazard: null, affected_zones: [] as string[] };
 
   if (type === "sighting") {
-    const species = weighted(SIGHTING_SPECIES);
+    const species = weighted(rand, SIGHTING_SPECIES);
     const inReserve = rand() < 0.45;
-    const place = inReserve ? reservePlace() : villagePlace(["forest-edge", "farmland", "water", "residential"]);
+    const place = inReserve ? reservePlace(rand) : villagePlace(rand, ["forest-edge", "farmland", "water", "residential"]);
     const residential = place.zone.endsWith("-residential");
     const big = ["tiger", "leopard", "asian_elephant", "sloth_bear"].includes(species);
     const severity: Severity = inReserve ? "low" : big ? (residential ? "critical" : "high") : "low";
-    const source = weighted<Source>([["camera_trap", inReserve ? 5 : 1], ["ranger", 3], ["villager_call", inReserve ? 0 : 4]]);
+    const source = weighted<Source>(rand, [["camera_trap", inReserve ? 5 : 1], ["ranger", 3], ["villager_call", inReserve ? 0 : 4]]);
     const where = inReserve ? "on the reserve track" : place.zone.endsWith("water") ? "at the tank bund" : residential ? "near houses" : "near the forest edge";
     return { ...base, type, species, ...place, severity, source, summary: `${NAMES[species]} seen ${where}.`, status: "new", reported_at: reportedAt };
   }
   if (type === "conflict") {
-    const species = weighted(CONFLICT_SPECIES);
-    const place = villagePlace(["residential", "farmland", "school-market", "forest-edge"]);
-    const severity = weighted<Severity>([["medium", 3], ["high", 4], ["critical", place.zone.endsWith("residential") || place.zone.endsWith("school-market") ? 3 : 1]]);
-    const what = pick(["entered a cattle shed", "damaged a compound wall", "blocked the village road", "attacked livestock", "was seen behind houses at night"]);
+    const species = weighted(rand, CONFLICT_SPECIES);
+    const place = villagePlace(rand, ["residential", "farmland", "school-market", "forest-edge"]);
+    const severity = weighted<Severity>(rand, [["medium", 3], ["high", 4], ["critical", place.zone.endsWith("residential") || place.zone.endsWith("school-market") ? 3 : 1]]);
+    const what = pick(rand, ["entered a cattle shed", "damaged a compound wall", "blocked the village road", "attacked livestock", "was seen behind houses at night"]);
     return { ...base, type, species, ...place, severity, source: "villager_call", summary: `${NAMES[species]} ${what}.`, status: "new", reported_at: reportedAt };
   }
   if (type === "crop_damage") {
-    const [species, crops] = weighted(CROP_RAIDERS.map(([s, c, w]) => [[s, c] as const, w]));
-    const crop = pick(crops);
-    const place = villagePlace(["farmland", "forest-edge"]);
+    const [species, crops] = weighted(rand, CROP_RAIDERS.map(([s, c, w]) => [[s, c] as const, w]));
+    const crop = pick(rand, crops);
+    const place = villagePlace(rand, ["farmland", "forest-edge"]);
     const acres = Math.round((0.2 + rand() * (species === "asian_elephant" ? 4 : 1.5)) * 4) / 4;
     const severity: Severity = acres >= 3 ? "high" : acres >= 1 ? "medium" : "low";
     return {
       ...base, type, species, crop, area_acres: acres, ...place, severity,
-      source: weighted<Source>([["villager_call", 4], ["ranger", 1]]),
+      source: weighted<Source>(rand, [["villager_call", 4], ["ranger", 1]]),
       summary: `${NAMES[species]} damaged ${acres} acres of ${crop}.`, status: "new", reported_at: reportedAt,
     };
   }
-  const hazard = weighted<Hazard>([[HAZARDS[0], 3], [HAZARDS[1], 3], [HAZARDS[2], 2], [HAZARDS[3], 1]]);
-  const v = pick(SEED_VILLAGES);
+  const hazard = weighted<Hazard>(rand, [[HAZARDS[0], 3], [HAZARDS[1], 3], [HAZARDS[2], 2], [HAZARDS[3], 1]]);
+  const v = pick(rand, SEED_VILLAGES);
   const kinds = hazard === "earthquake" ? VILLAGE_ZONE_KINDS : hazard === "erosion_landslide" ? ["forest-edge", "water"] : ["water", "farmland"];
   const affected = kinds.map((k) => `${v.id}-${k}`);
-  const severity = weighted<Severity>([["medium", 2], ["high", 3], ["critical", 1]]);
+  const severity = weighted<Severity>(rand, [["medium", 2], ["high", 3], ["critical", 1]]);
   return {
     ...base, type, species: null, hazard, affected_zones: affected,
-    ...placeIn(affected[0]),
+    ...placeIn(rand, affected[0]),
     severity, source: "alert_system",
     summary: `${HAZARD_NAMES[hazard]} alert for ${v.name}: ${affected.length} zones affected.`,
     status: "new", reported_at: reportedAt,
@@ -143,7 +150,7 @@ function makeReport(now: number): SeedRow {
 }
 
 /** Older reports are further along; urgent ones move faster. */
-function finalStatus(ageHours: number, severity: Severity): Status {
+function finalStatus(rand: Random, ageHours: number, severity: Severity): Status {
   const hoursPerStep = { critical: 8, high: 30, medium: 72, low: 110 }[severity];
   const progress = Math.min(3, Math.floor(ageHours / (hoursPerStep * (0.6 + rand() * 1.2))));
   return STATUSES[progress];
@@ -160,11 +167,11 @@ export interface SeedReport {
  * reports. Pure: touches no database.
  */
 export function generateSeedReports(now: number, seed = 20261212, count = SEED_COUNT): SeedReport[] {
-  state = seed;
-  const rows = Array.from({ length: count }, () => makeReport(now)).sort((a, b) => +a.reported_at - +b.reported_at);
+  const rand = mulberry32(seed);
+  const rows = Array.from({ length: count }, () => makeReport(now, rand)).sort((a, b) => +a.reported_at - +b.reported_at);
   return rows.map((r) => {
     const ageHours = (now - +r.reported_at) / 3_600_000;
-    const status = finalStatus(ageHours, r.severity);
+    const status = finalStatus(rand, ageHours, r.severity);
     // Space status changes evenly between report time and now (at most 2 days per step).
     const steps = STATUSES.indexOf(status);
     const stepMs = Math.min((now - +r.reported_at) / (steps + 1), 2 * 86_400_000);

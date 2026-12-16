@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { inside, zoneById } from "../data/geo";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -101,4 +102,10 @@ test("report points sample all 53 zones and disasters use the first affected zon
   assert.equal(zoneIds.size, 53);
   for (const id of zoneIds) assert.ok((counts.get(id) ?? 0) >= 3, id);
   assert.ok(disasters >= 3);
+});
+
+test("seed output matches the original generator byte for byte", () => {
+  const json = JSON.stringify(generateSeedReports(Date.UTC(2026, 11, 12), 20261212));
+  assert.equal(createHash("sha256").update(json).digest("hex"),
+    "4724a2339fc0f512e090e8a5f8b9119c5c65c4aff16405d5ee820d0c9a642066");
 });
