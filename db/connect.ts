@@ -1,4 +1,4 @@
-import type { Duplex } from "node:stream";
+import { Duplex } from "node:stream";
 import postgres from "postgres";
 
 export type PostgresOptions = postgres.Options<Record<string, postgres.PostgresType>>;
@@ -14,42 +14,58 @@ function connectionError(err: unknown): NodeJS.ErrnoException {
   return failure;
 }
 
-export async function openWebSocket(host: string): Promise<Duplex> {
-  const { WebSocket, createWebSocketStream } = await import("ws");
-  const createClient = () => {
-    try {
-      return new WebSocket(`wss://${host}/v2?address=${host}:5432`);
-    } catch (err) {
-      throw connectionError(err);
-    }
-  };
-  const ws = createClient();
-  return new Promise<Duplex>((resolve, reject) => {
-    const onOpen = () => {
-      ws.off("error", onError);
-      const stream = createWebSocketStream(ws);
-      Object.defineProperty(stream, "readyState", {
-        configurable: true,
-        enumerable: true,
-        get: () => (ws.readyState === WebSocket.OPEN ? "open" : "closed"),
-      });
-      Object.assign(stream, { setKeepAlive: () => stream });
-      resolve(stream);
-    };
-    const onError = (err: Error) => {
-      ws.off("open", onOpen);
-      reject(connectionError(err));
-    };
-    ws.once("open", onOpen);
-    ws.once("error", onError);
+export function failedStream(err: Error): Duplex {
+  const stream = new Duplex({
+    read() {},
+    write(_chunk, _enc, cb) {
+      cb();
+    },
   });
+  Object.defineProperty(stream, "readyState", {
+    configurable: true,
+    enumerable: true,
+    get: () => "closed",
+  });
+  Object.assign(stream, { setKeepAlive: () => stream });
+  setImmediate(() => stream.destroy(err));
+  return stream;
+}
+
+export async function openWebSocket(host: string, timeoutMs = 30_000): Promise<Duplex> {
+  try {
+    const { WebSocket, createWebSocketStream } = await import("ws");
+    const ws = new WebSocket(`wss://${host}/v2?address=${host}:5432`, {
+      handshakeTimeout: timeoutMs,
+    });
+    return await new Promise<Duplex>((resolve) => {
+      const onOpen = () => {
+        ws.off("error", onError);
+        const stream = createWebSocketStream(ws);
+        Object.defineProperty(stream, "readyState", {
+          configurable: true,
+          enumerable: true,
+          get: () => (ws.readyState === WebSocket.OPEN ? "open" : "closed"),
+        });
+        Object.assign(stream, { setKeepAlive: () => stream });
+        resolve(stream);
+      };
+      const onError = (err: Error) => {
+        ws.off("open", onOpen);
+        resolve(failedStream(connectionError(err)));
+      };
+      ws.once("open", onOpen);
+      ws.once("error", onError);
+    });
+  } catch (err) {
+    return failedStream(connectionError(err));
+  }
 }
 
 export function connectOptions(
   url: string,
   options: PostgresOptions = {},
   env: Record<string, string | undefined> = process.env,
-  open: (host: string) => Promise<Duplex> = openWebSocket,
+  open: (host: string, timeoutMs: number) => Promise<Duplex> = openWebSocket,
 ): ConnectOptions {
   if (env.DATABASE_TRANSPORT !== "websocket") return options;
   let host: string;
@@ -59,7 +75,13 @@ export function connectOptions(
     throw new Error("DATABASE_URL is not a valid URL");
   }
   if (!host) throw new Error("DATABASE_URL is missing a hostname");
-  return { ...options, ssl: false, socket: () => open(host) };
+  const timeoutSeconds =
+    typeof options.connect_timeout === "number" &&
+    Number.isFinite(options.connect_timeout) &&
+    options.connect_timeout > 0
+      ? options.connect_timeout
+      : 30;
+  return { ...options, ssl: false, socket: () => open(host, timeoutSeconds * 1000) };
 }
 
 export function connect(url: string, options: PostgresOptions = {}): postgres.Sql {
