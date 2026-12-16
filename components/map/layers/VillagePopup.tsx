@@ -1,5 +1,7 @@
 "use client";
 
+import { CropSummary } from "@/components/crops/CropSummary";
+import { cropSummary } from "@/components/crops/cropSummary";
 import { isPlacing } from "@/components/report-form/place";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -176,6 +178,7 @@ function VillageControls({ map, staff }: { map: Map; staff: boolean }) {
   }, [map, leave, staff]);
 
   const summary = active && snapshot ? villageSummary(snapshot.data.reports, active, hours, snapshot.now) : null;
+  const damage = active && snapshot && !failed ? cropSummary(snapshot.data.reports, active, hours, snapshot.now) : null;
   const period = hours === "all" ? "across all time" : `in the last ${ranges[hours]}`;
 
   return VILLAGES.map(({ id, name, label }, index) => {
@@ -245,6 +248,7 @@ function VillageControls({ map, staff }: { map: Map; staff: boolean }) {
               {failed ? "Reports could not load" : !summary ? "Loading reports" :
                 `${summary.open || "No"} open ${summary.open === 1 ? "report" : "reports"} ${period}`}
             </p>
+            {damage && <CropSummary summary={damage} />}
             {!failed && summary && snapshot && (
               summary.latest.length === 0 ? <p className="px-3 pb-2">No reports in this range</p> :
               summary.latest.map(report => {
