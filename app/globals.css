@@ -11,6 +11,10 @@
     outline-offset: 2px;
   }
 
+  header :focus-visible {
+    outline-color: var(--color-ochre-200);
+  }
+
   .skip-link {
     position: absolute;
     left: -9999px;
