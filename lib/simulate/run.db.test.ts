@@ -95,14 +95,22 @@ describe("simulator database", { skip: url ? false : "TEST_DATABASE_URL not set"
     assert.equal((await db`select 1 from report_events where report_id = ${created}`).length, 0);
   });
 
-  test("stale and duplicate deliveries write nothing", async () => {
+  test("stale deliveries write nothing", async () => {
     const db = sql();
     const now = Date.now();
     const stale = await runSimulation(db, { now, scheduledAt: new Date(now - 31 * 60_000) });
     assert.equal(stale.skipped, "stale");
-    const scheduledAt = new Date(now - 60_000);
-    assert.ok((await runSimulation(db, { scheduledAt })).created);
-    assert.equal((await runSimulation(db, { scheduledAt })).skipped, "duplicate");
-    assert.equal((await db`select id from reports`).length, 1);
+    assert.equal((await db`select id from reports`).length, 0);
+  });
+
+  test("two runs with the same recent scheduledAt each insert a report", async () => {
+    const db = sql();
+    const scheduledAt = new Date(Date.now() - 60_000);
+    const first = await runSimulation(db, { scheduledAt });
+    const second = await runSimulation(db, { scheduledAt });
+    assert.ok(first.created);
+    assert.ok(second.created);
+    assert.notEqual(first.created, second.created);
+    assert.equal((await db`select id from reports`).length, 2);
   });
 });

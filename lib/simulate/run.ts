@@ -8,7 +8,7 @@ export const SIM_KEEP_DAYS = 4;
 export const MOVE_IDLE_MINUTES = 30;
 
 interface Result {
-  skipped?: "stale" | "busy" | "duplicate";
+  skipped?: "stale" | "busy";
   created?: string;
   moved: { id: string; from: Status; to: Status }[];
   deleted: number;
@@ -32,11 +32,6 @@ export async function runSimulation(
       select 1 from report_events e where e.report_id = r.id
         and e.status = 'new' and e.by_id is null and e.by_name = ${SIM_MARKER}
     )`;
-    if (scheduledAt) {
-      const prior = await tx`select 1 from reports r
-        where r.reported_at >= ${scheduledAt} and ${simulated} limit 1`;
-      if (prior.length) return { skipped: "duplicate", moved: [], deleted: 0 };
-    }
 
     const input = simulatedReport(now, rand);
     const [{ id: created }] = await tx<{ id: string }[]>`
