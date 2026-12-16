@@ -120,6 +120,7 @@ test("7. Closing report detail restores focus to the trigger row or fallback con
   assert.ok(document.activeElement === firstRow, "Escape should focus the first row");
 
   cleanup();
+  await Promise.resolve();
   setSearch(`?report=${first.id}`);
   render(
     <>
@@ -137,6 +138,7 @@ test("7. Closing report detail restores focus to the trigger row or fallback con
   );
 
   cleanup();
+  await Promise.resolve();
   setSearch("");
   mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   try {
@@ -171,6 +173,7 @@ test("7. Closing report detail restores focus to the trigger row or fallback con
       "Removed row should fall back to Show filters",
     );
     cleanup();
+    await Promise.resolve();
   } finally {
     mock.timers.reset();
   }
