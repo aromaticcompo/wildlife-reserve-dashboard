@@ -1,12 +1,12 @@
 // Usage: npm run db:seed  (reads DATABASE_URL from .env.local)
 // Seeds an empty table. npm run db:seed -- --reset deletes ALL reports
 // and their status histories before reseeding.
-import postgres from "postgres";
+import { connect } from "./connect";
 import { generateSeedReports } from "./seed-data";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
-const sql = postgres(url, { max: 1 });
+const sql = connect(url, { max: 1 });
 
 const reports = generateSeedReports(Date.now());
 const seeded = await sql.begin(async (tx) => {
