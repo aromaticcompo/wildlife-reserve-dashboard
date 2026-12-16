@@ -3,7 +3,7 @@ import postgres from "postgres";
 
 export type PostgresOptions = postgres.Options<Record<string, postgres.PostgresType>>;
 export type ConnectOptions = PostgresOptions & {
-  socket?: () => Promise<Duplex>;
+  socket?: (parsed?: { connect_timeout?: unknown }) => Promise<Duplex>;
 };
 
 function connectionError(err: unknown): NodeJS.ErrnoException {
@@ -14,20 +14,31 @@ function connectionError(err: unknown): NodeJS.ErrnoException {
   return failure;
 }
 
+function timeoutMs(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v * 1000 : 30_000;
+}
+
 export function failedStream(err: Error): Duplex {
+  let scheduled = false;
   const stream = new Duplex({
     read() {},
     write(_chunk, _enc, cb) {
       cb();
+      if (!scheduled) {
+        scheduled = true;
+        clearTimeout(fallback);
+        setImmediate(() => stream.destroy(err));
+      }
     },
   });
+  const fallback = setTimeout(() => stream.destroy(err), 1000);
+  fallback.unref();
   Object.defineProperty(stream, "readyState", {
     configurable: true,
     enumerable: true,
     get: () => "closed",
   });
   Object.assign(stream, { setKeepAlive: () => stream });
-  setImmediate(() => stream.destroy(err));
   return stream;
 }
 
@@ -75,13 +86,12 @@ export function connectOptions(
     throw new Error("DATABASE_URL is not a valid URL");
   }
   if (!host) throw new Error("DATABASE_URL is missing a hostname");
-  const timeoutSeconds =
-    typeof options.connect_timeout === "number" &&
-    Number.isFinite(options.connect_timeout) &&
-    options.connect_timeout > 0
-      ? options.connect_timeout
-      : 30;
-  return { ...options, ssl: false, socket: () => open(host, timeoutSeconds * 1000) };
+  return {
+    ...options,
+    ssl: false,
+    socket: (parsed?: { connect_timeout?: unknown }) =>
+      open(host, timeoutMs(parsed?.connect_timeout ?? options.connect_timeout)),
+  };
 }
 
 export function connect(url: string, options: PostgresOptions = {}): postgres.Sql {

@@ -63,9 +63,11 @@ test("passes only the URL hostname to the socket opener without connecting", asy
   );
   assert.ok(customTimeout.socket);
   await customTimeout.socket();
+  await customTimeout.socket({ connect_timeout: 7 });
   assert.deepEqual(calls, [
     ["ep-calm-meadow-123456.ap-south-1.aws.neon.tech", 30_000],
     ["ep-calm-meadow-123456.ap-south-1.aws.neon.tech", 5_000],
+    ["ep-calm-meadow-123456.ap-south-1.aws.neon.tech", 7_000],
   ]);
 });
 
@@ -87,19 +89,48 @@ test("failedStream emits error with the given error and then close, with readySt
   assert.equal(Reflect.get(stream, "readyState"), "closed");
   const events: string[] = [];
   let receivedError: unknown;
-  await new Promise<void>((resolve) => {
-    stream.on("error", (e) => {
-      events.push("error");
-      receivedError = e;
-    });
+  stream.on("error", (e) => {
+    events.push("error");
+    receivedError = e;
+  });
+  const closed = new Promise<void>((resolve) => {
     stream.on("close", () => {
       events.push("close");
       resolve();
     });
   });
+  stream.write(Buffer.from("startup"));
+  await closed;
   assert.deepEqual(events, ["error", "close"]);
   assert.equal(receivedError, err);
   assert.equal(Reflect.get(stream, "readyState"), "closed");
+
+  const fallbackErr = new Error("Fallback destroy");
+  const idleStream = failedStream(fallbackErr);
+  const idleEvents: string[] = [];
+  let idleReceivedError: unknown;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      new Promise<void>((resolve) => {
+        idleStream.on("error", (e) => {
+          idleEvents.push("error");
+          idleReceivedError = e;
+        });
+        idleStream.on("close", () => {
+          idleEvents.push("close");
+          resolve();
+        });
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Timed out waiting for fallback destroy")), 2_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+  assert.deepEqual(idleEvents, ["error", "close"]);
+  assert.equal(idleReceivedError, fallbackErr);
 });
 
 test("openWebSocket resolves failedStream instead of rejecting on constructor failure", async () => {
@@ -107,16 +138,18 @@ test("openWebSocket resolves failedStream instead of rejecting on constructor fa
   assert.equal(Reflect.get(stream, "readyState"), "closed");
   const events: string[] = [];
   let receivedError: unknown;
-  await new Promise<void>((resolve) => {
-    stream.on("error", (e) => {
-      events.push("error");
-      receivedError = e;
-    });
+  stream.on("error", (e) => {
+    events.push("error");
+    receivedError = e;
+  });
+  const closed = new Promise<void>((resolve) => {
     stream.on("close", () => {
       events.push("close");
       resolve();
     });
   });
+  stream.write(Buffer.from("startup"));
+  await closed;
   assert.deepEqual(events, ["error", "close"]);
   assert.ok(receivedError instanceof Error);
   assert.equal(receivedError.message, "WebSocket connection to the database failed");
@@ -152,6 +185,64 @@ test("pool does not leak when socket returns failedStream", async () => {
       clearTimeout(timer);
     }
   } finally {
+    await sql.end({ timeout: 1 });
+  }
+});
+
+test("sends a clean startup message on the next connection after failedStream", async () => {
+  const written: Buffer[] = [];
+  let recording: Duplex | undefined;
+  let calls = 0;
+  const socket = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return failedStream(new Error("WebSocket connection to the database failed"));
+    }
+    if (calls === 2) {
+      const stream = new Duplex({
+        read() {},
+        write(chunk, _enc, cb) {
+          written.push(Buffer.from(chunk));
+          cb();
+        },
+      });
+      Object.defineProperty(stream, "readyState", {
+        configurable: true,
+        enumerable: true,
+        get: () => (stream.destroyed ? "closed" : "open"),
+      });
+      Object.assign(stream, { setKeepAlive: () => stream });
+      recording = stream;
+      return stream;
+    }
+    return failedStream(new Error("WebSocket connection to the database failed"));
+  };
+  const options: ConnectOptions = {
+    max: 1,
+    connect_timeout: 2,
+    socket,
+  };
+  const sql = postgres("postgres://u:p@127.0.0.1:1/db", options);
+  try {
+    await assert.rejects(
+      async () => {
+        await sql`select 1`;
+      },
+      { message: "WebSocket connection to the database failed" },
+    );
+    sql`select 1`.catch(() => {});
+    const deadline = Date.now() + 2_000;
+    while (written.length === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.ok(written.length > 0, "Expected startup message to be written");
+    const buf = written[0];
+    assert.equal(buf.readInt32BE(0), buf.length);
+    assert.equal(buf.readInt32BE(4), 196608);
+  } finally {
+    if (recording) {
+      recording.destroy(recording.listenerCount("error") > 0 ? new Error("closed") : undefined);
+    }
     await sql.end({ timeout: 1 });
   }
 });
