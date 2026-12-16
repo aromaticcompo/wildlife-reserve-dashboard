@@ -39,5 +39,9 @@ export function cropSummary(rows: Report[], villageId: string, hours: Filters["h
 }
 
 export function formatAcres(n: number) {
-  return String(Math.round(n * 10) / 10);
+  return String(Math.round(n * 100) / 100);
+}
+
+export function acreUnit(acres: number) {
+  return acres === 1 ? "acre" : "acres";
 }

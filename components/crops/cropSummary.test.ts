@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Report } from "@/lib/types";
-import { cropSummary, formatAcres } from "./cropSummary";
+import { acreUnit, cropSummary, formatAcres } from "./cropSummary";
 
 const now = Date.parse("2026-01-12T12:00:00Z");
 const ago = (hours: number) => new Date(now - hours * 3600000).toISOString();
@@ -56,6 +56,17 @@ test("missing species still contributes acreage and reports", () => {
   });
 });
 
-test("formats acres with at most one decimal", () => {
-  assert.deepEqual([4.5, 3, 0.1 + 0.2, 1.26, 0].map(formatAcres), ["4.5", "3", "0.3", "1.3", "0"]);
+test("formats acres with up to two decimals and trims trailing zeros", () => {
+  assert.deepEqual(
+    [0.01, 0.04, 1.5, 3, 0.1 + 0.2, 1.04, 1.26, 0].map(formatAcres),
+    ["0.01", "0.04", "1.5", "3", "0.3", "1.04", "1.26", "0"],
+  );
+});
+
+test("uses singular only for exactly one acre, even when rounding displays 1", () => {
+  assert.equal(acreUnit(1), "acre");
+  assert.equal(acreUnit(0), "acres");
+  assert.equal(acreUnit(1.04), "acres");
+  assert.equal(formatAcres(1.001), "1");
+  assert.equal(acreUnit(1.001), "acres");
 });

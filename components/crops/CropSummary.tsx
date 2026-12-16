@@ -1,6 +1,6 @@
 import { labels } from "@/components/reports/helpers";
 import { CROP_INFO } from "@/data/crops";
-import { formatAcres, type cropSummary } from "./cropSummary";
+import { acreUnit, formatAcres, type cropSummary } from "./cropSummary";
 
 export function CropSummary({ summary }: { summary: ReturnType<typeof cropSummary> }) {
   const { reports, acres, crops, animals } = summary;
@@ -10,7 +10,7 @@ export function CropSummary({ summary }: { summary: ReturnType<typeof cropSummar
       <h4 className="font-medium text-forest-900">Crop damage</h4>
       {reports === 0 ? <p>No crop damage in this range</p> : (
         <>
-          <p>{area} {area === "1" ? "acre" : "acres"} in {reports} {reports === 1 ? "report" : "reports"}</p>
+          <p>{area} {acreUnit(acres)} in {reports} {reports === 1 ? "report" : "reports"}</p>
           {crops.length > 0 && <p>Crops: {crops.map(id => CROP_INFO[id].name).join(", ")}</p>}
           {animals.length > 0 && <p>Animals: {animals.map(id => labels[id]).join(", ")}</p>}
         </>
