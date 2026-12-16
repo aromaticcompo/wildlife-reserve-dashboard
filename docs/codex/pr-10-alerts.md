@@ -1,0 +1,40 @@
+# PR 10: Disaster alerts
+
+Issue #10. Plan approved by the user on 2026-12-16. Decisions (user, all four recommendations):
+1. Disaster reports that are **not resolved** and fall **inside the panel's time range** shade their affected zones. Only the time range applies, not the other panel filters, the same as the village popup.
+2. The flash banner shows a **Critical report that arrives while the page is open**: one that was not in the first successful `/api/reports` response. A report you just saved counts too, because the next poll (fired by the `report-saved` event) brings it in. Nothing shows on page load.
+3. Shaded zones get a **dashed outline in the `alert` colour plus a light `alert` fill**. The dashed outline is what sets them apart from the school/market zones, which already have a plain `alert` fill. Add a legend entry.
+4. The banner is **one bar at the top of the map** with `role="alert"`, text like "Critical: Flash flood, Honnapura, water", a "Show report" button and a "Dismiss" button. It stays until dismissed. If several reports are waiting, it shows the newest plus "and 2 more". Dismissed ids are remembered for the tab in `sessionStorage`.
+
+## Scope
+
+Ships: zone shading for open disaster alerts, a legend entry, and the flash banner for any new Critical report (any type, not only disasters).
+Reporting the four hazard types already works since #7 (form, API, DB checks) and does not change.
+Out: changes to the API, the DB, the seed, the log form, the reports panel or the pins. Also out: one shared `/api/reports` poll (a later item), sounds, auto-hide, and any restyle (#26).
+
+## Prompt for `codex exec`
+
+> Build issue #10 (disaster alerts) for this Next.js 16 app. Read `AGENTS.md` first, then `docs/codex/pr-10-alerts.md` as the spec. Touch only the files it lists. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`, and fix anything that fails before you finish. Nothing may touch the database.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `components/map/layers/alerts.ts` (new) | Pure, no React. Exports the layer and source ids `ALERT_ZONES = "alert-zones"`, `ALERT_FILL = "alert-zones-fill"`, `ALERT_LINE = "alert-zones-line"`. `alertZones(rows: Report[], hours: Filters["hours"], now: number)` keeps `type === "disaster"` reports that are not `resolved` and fall inside the range (reuse `filterReports` with empty facets, as `villageSummary` in `villagePopup.ts` does). It returns a GeoJSON `FeatureCollection` with one feature per affected zone id, using the zone's geometry from `zoneById` (village zones and reserve zones both work). Unknown zone ids are skipped. When several reports cover the same zone, the zone appears once, with the properties of the highest-severity report and, on a tie, the newest. Properties: `{ zone, reportId, hazard, severity }`. |
+| `components/map/layers/alerts.test.ts` (new) | Node tests for `alertZones`: resolved and out-of-range reports and other types are left out; several zones give several features; a zone shared by two reports appears once (check both tie-breaks); an unknown zone id is skipped; a reserve zone works; no rows gives an empty collection. |
+| `components/alerts/AlertZones.tsx` (new) | `"use client"`. Takes the map from `useMap()` and renders nothing visible. It polls with `useReports<{ reports: Report[] }>("/api/reports", true)` and listens for the `report-saved` window event to call `retry`, like `ReportPins.tsx`. It adds the source `ALERT_ZONES` plus two layers with no minzoom, so they show at every zoom: fill `ALERT_FILL` (`--color-alert`, opacity 0.22) and line `ALERT_LINE` (`--color-alert`, width 2, `line-dasharray` [2, 1.5]). Read colours with `getComputedStyle` as the other layers do. Add both layers **before `"geo-zone-labels"`** so labels and pins stay on top whatever the mount order. On each snapshot, call `setData(alertZones(rows, readFilters(search).hours, snapshot.now))`. Remove the layers and source on unmount (`useLayoutEffect` cleanup, as in `ReportPins.tsx`). No click handling. |
+| `components/alerts/banner.ts` (new) | Pure, no React. `bannerState(baseline: Set<string>, rows: Report[], dismissed: Set<string>)` keeps reports with `severity === "critical"`, status not `resolved`, id not in `baseline` and not in `dismissed`, sorted newest `reportedAt` first. It returns `null` when none are left, otherwise `{ report, more: number, ids: string[] }`, where `ids` is every waiting id. `bannerText(report)` returns `` `Critical: ${subject(report)}, ${place(report.zone)}` ``, using `subject` and `place` from `components/reports/helpers.ts`. `moreText(n)` gives "" for 0, "and 1 more" or "and 2 more". Also exports `readDismissed()` and `saveDismissed(ids)`, which use `sessionStorage` key `"dismissed-alerts"` (a JSON array) inside try/catch, so a blocked or broken storage gives an empty set and never throws. |
+| `components/alerts/banner.test.ts` (new) | Node tests for `bannerState`: baseline ids, dismissed ids, non-critical and resolved reports are ignored; newest first; `more` and `ids` are right; any report type counts (for example a critical conflict). Also tests `bannerText` for a disaster and a conflict, and `moreText` for 0, 1 and 2. Storage helpers need no test. |
+| `components/alerts/FlashBanner.tsx` (new) | `"use client"`. Polls `/api/reports` with `useReports(..., true)` and listens for `report-saved`, like the other layers. The **first successful snapshot** sets the baseline: a ref holding the set of all ids in it. Later snapshots are passed to `bannerState` along with the dismissed set (read once on mount with `readDismissed`). When the state is not null, it renders a bar with `role="alert"`: `bg-alert text-white`, `px-4 py-2`, text `text-sm`. It shows `bannerText` followed by `moreText` when that is not empty, then two buttons on the same line (wrapping on phones): **"Show report"** calls `replaceQuery(reportHref(window.location.search, report.id))`, and **"Dismiss"** adds every id in `ids` to the dismissed set, saves it and hides the bar. Buttons: `font-semibold underline`, minimum 44 px tap height, white `focus-visible` outline. No icons, animation, gradient, shadow or pill. Renders nothing when there is nothing to show. |
+| `app/page.tsx` | Wiring only. Make `<main>` a flex column (`flex flex-col`, keeping its existing height classes) and put `<FlashBanner />` first inside it. Wrap `<SatelliteMap>` in a `relative flex-1` div so the banner pushes the map down instead of covering the legend. The map keeps `absolute inset-0` inside that div, and MapLibre's resize tracking handles the size change. Mount `<Suspense fallback={null}><AlertZones /></Suspense>` inside `<SatelliteMap>` after `<GeographyLayer />` (it reads `useSearchParams`, which needs Suspense with `cacheComponents`). Wrap `<FlashBanner />` in `<Suspense fallback={null}>` as well. Nothing else in this file. |
+| `components/map/layers/ReportPins.tsx` | Legend only. Add one row after the four report types and before the size row: a `size-3` swatch with a 2 px **dashed** `--color-alert` border and a light alert fill (`color-mix(in srgb, var(--color-alert) 22%, transparent)`), labelled "Disaster zone". Nothing else in this file. |
+
+No other files. Do not touch `lib/types.ts`, `components/reports/`, `components/report-form/`, the API, the DB, `geography.ts` or the seed.
+
+## Checks
+
+- `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` all pass, and the existing tests pass unchanged.
+- The banner never shows on first load with the current data (there are no open criticals, and on load everything counts as baseline anyway).
+- Zone shading sits under labels and pins, shows at every zoom, and empties when the only open disaster falls outside the range or is resolved.
+- Plain UI only until #26: no pills, gradients, emoji, middle dots or tracked caps. `prefers-reduced-motion` needs nothing, because nothing animates.
+- The PR notes that this adds two more `/api/reports` polls (shading and banner); one shared poll stays a later item.

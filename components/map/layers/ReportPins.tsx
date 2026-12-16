@@ -194,6 +194,11 @@ function Legend({ map }: { map: Map }) {
             {labels[type]}
           </div>
         ))}
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className="size-3 border-2 border-dashed border-alert"
+            style={{ backgroundColor: "color-mix(in srgb, var(--color-alert) 22%, transparent)" }} />
+          Disaster zone
+        </div>
         <div className="flex items-center gap-1 text-muted">
           {SEVERITIES.map(level => (
             <span key={level} aria-hidden="true" className="rounded-full bg-forest-900"
