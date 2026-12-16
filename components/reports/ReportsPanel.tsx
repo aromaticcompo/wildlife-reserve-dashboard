@@ -28,7 +28,7 @@ function Failure({ retry }: { retry: () => void }) {
 function Badges({ row }: { row: Report }) {
   return <span className="flex gap-2 text-xs">
     <span data-severity={row.severity} className={styles.severity}>{labels[row.severity]}</span>{" "}
-    <span className="rounded bg-forest-50 px-2 py-1 text-forest-800">{labels[row.status]}</span>
+    <span className="rounded bg-sand-100 px-2 py-1 text-forest-800">{labels[row.status]}</span>
   </span>;
 }
 
@@ -81,7 +81,7 @@ function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; clos
         <dt>Updated</dt><dd>{absolute(row.updatedAt)}</dd>
       </dl>
       <h4 className="mt-5 mb-3 font-semibold">Status timeline</h4>
-      <ol className="border-l border-forest-300 pl-3">
+      <ol className="border-l border-rule pl-3">
         {row.events.map(event => <li key={event.id} className="mb-4">
           <strong>{labels[event.status]}</strong>
           <div>{event.by?.name ?? "Demo data"}</div>
@@ -185,9 +185,9 @@ function Panel({ staff }: { staff: StaffRef | null }) {
       </div>}
       {matches && snapshot && Array.from(groupReports(matches, group), ([name, items]) =>
         <section key={name}>
-          {name && <h3 className="mt-3 bg-forest-50 p-2 font-semibold">{name} ({items.length})</h3>}
+          {name && <h3 className="mt-3 bg-sand-200 p-2 font-semibold">{name} ({items.length})</h3>}
           <ul>{items.map(row => <li key={row.id}>
-            <button className={styles.row} aria-label={rowLabel(row, snapshot.now)} onClick={event => {
+            <button className={styles.row} data-type={row.type} aria-label={rowLabel(row, snapshot.now)} onClick={event => {
               trigger.current = event.currentTarget;
               selectReport(row.id);
             }}>

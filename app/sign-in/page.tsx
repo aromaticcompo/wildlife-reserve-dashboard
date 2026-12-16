@@ -11,7 +11,7 @@ export default function SignIn() {
 async function SignInPage() {
   if (await currentStaff()) redirect("/");
   return (
-    <main className="mx-auto my-10 w-full max-w-[360px] border border-border bg-panel p-5 text-text">
+    <main className="mx-auto my-10 w-full max-w-[360px] border border-rule border-t-4 border-t-forest-900 bg-panel p-5 text-text">
       <h1 className="text-xl font-semibold text-forest-900">Staff sign-in</h1>
       <p className="mt-2 text-sm text-muted">Visitors can view everything without signing in.</p>
       <SignInForm />

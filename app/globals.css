@@ -2,9 +2,17 @@
 @import "../styles/tokens.css";
 
 @layer base {
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-forest-700);
     outline-offset: 2px;
+  }
+
+  header :focus-visible {
+    outline-color: var(--color-ochre-200);
   }
 
   .skip-link {
@@ -59,4 +67,5 @@
 
 @theme inline {
   --font-sans: var(--font-inter);
+  --font-display: var(--font-bitter);
 }

@@ -16,11 +16,11 @@ async function StaffMenu() {
   const staff = await currentStaff();
   return staff ? (
     <form action={signOut} className="flex min-w-0 items-center gap-3">
-      <span className="truncate text-muted">Signed in as {staff.name}</span>
-      <button className="shrink-0 font-semibold text-forest-800 underline">Sign out</button>
+      <span className="truncate text-sand-200">Signed in as {staff.name}</span>
+      <button className="shrink-0 font-semibold text-ochre-200 underline">Sign out</button>
     </form>
   ) : (
-    <Link href="/sign-in" className="font-semibold text-forest-800 underline">Staff sign-in</Link>
+    <Link href="/sign-in" className="font-semibold text-ochre-200 underline">Staff sign-in</Link>
   );
 }
 
@@ -40,10 +40,10 @@ async function MapControls() {
 export default function Home() {
   return (
     <>
-      <header className="flex items-center justify-between gap-3 whitespace-nowrap text-sm border-b border-border bg-panel px-5 py-4">
+      <header className="flex items-center justify-between gap-3 whitespace-nowrap text-sm border-b-4 border-ochre-600 bg-forest-900 px-5 py-4">
         <a href="#reports-heading" className="skip-link">Skip to reports</a>
-        <h1 className="shrink-0 font-semibold sm:text-lg text-forest-900">
-          Wildlife<span className="max-sm:sr-only"> reserve dashboard</span>
+        <h1 className="shrink-0 font-semibold sm:text-lg text-panel">
+          Wildlife<span className="max-sm:sr-only text-ochre-200"> reserve dashboard</span>
         </h1>
         <Suspense fallback={null}><StaffMenu /></Suspense>
       </header>
@@ -64,7 +64,7 @@ export default function Home() {
           aria-labelledby="reports-heading"
           className="border-t border-border bg-panel p-5 md:order-1 md:flex md:flex-col md:w-80 md:shrink-0 md:border-t-0 md:border-r"
         >
-          <h2 id="reports-heading" tabIndex={-1} className="font-semibold text-forest-900">
+          <h2 id="reports-heading" tabIndex={-1} className="text-xl font-semibold text-forest-900">
             Reports
           </h2>
           <Suspense fallback={null}><StaffReports /></Suspense>

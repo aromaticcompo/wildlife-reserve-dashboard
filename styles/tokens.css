@@ -10,16 +10,25 @@
   --color-forest-100: #dde6db;
   --color-forest-50: #eef3ec;
 
-  --color-page: #f6f7f4;
-  --color-panel: #ffffff;
-  --color-border: #d7ddd5;
-  --color-text: #242c26;
-  --color-muted: #566259;
+  --color-page: #efe7d6;
+  --color-panel: #fbf7ee;
+  --color-border: #ddcfb2;
+  --color-text: #2b261c;
+  --color-muted: #675a43;
+  --color-rule: #c9b78f;
+  --color-sand-100: #efe5cc;
+  --color-sand-200: #e7dcc2;
+  --color-ochre-100: #f1e0b0;
+  --color-ochre-200: #f0dc9c;
+  --color-ochre-600: #c08a2e;
+  --color-ochre-900: #5a4313;
+  --color-rust-700: #8a4b16;
   --color-alert: #c63e24;
 
-  /* Report pins on the map, by type. Muted; alert red stays for flash alerts. */
-  --color-pin-sighting: #e8d6a8;
-  --color-pin-conflict: #d9814f;
-  --color-pin-crop-damage: #c39a35;
-  --color-pin-disaster: #7d93b5;
+  /* Report pins on the map, by type. Alert red stays for flash alerts. */
+  --color-pin-sighting: #f0dc9c;
+  --color-pin-conflict: #d9733a;
+  --color-pin-crop-damage: #c99a22;
+  --color-pin-disaster: #6f8fbf;
+  --color-edge-sighting: #ddc47a;
 }

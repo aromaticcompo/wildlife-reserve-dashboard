@@ -236,14 +236,14 @@ function VillageControls({ map, staff }: { map: Map; staff: boolean }) {
             aria-labelledby={`${popupId}-title`}
             onMouseEnter={cancelClose}
             onMouseLeave={leave}
-            className="absolute z-20 w-[280px] max-w-[calc(100%-16px)] overflow-y-auto border border-border bg-panel text-sm break-words text-text"
+            className="absolute z-20 w-[280px] max-w-[calc(100%-16px)] overflow-y-auto border border-rule border-t-4 border-t-forest-900 bg-panel text-sm break-words text-text"
             style={{
               left: placement.left,
               top: placement.top,
               maxHeight: popupMaxHeight({ x, y }, 280, view, labelWidth),
             }}
           >
-            <h3 id={`${popupId}-title`} className="px-3 pt-2 font-semibold text-forest-900">{name}</h3>
+            <h3 id={`${popupId}-title`} className="px-3 pt-2.5 font-bold text-[1.05rem] text-forest-900">{name}</h3>
             <p className="px-3 pb-2 text-muted">
               {failed ? "Reports could not load" : !summary ? "Loading reports" :
                 `${summary.open || "No"} open ${summary.open === 1 ? "report" : "reports"} ${period}`}

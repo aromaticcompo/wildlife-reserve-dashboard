@@ -38,10 +38,11 @@ The old repo (`chinnmalabar-wildlife-dashboard`) is **not** used: no code, data 
 
 ## Design direction
 
-- **Mood:** calm, official and useful, like a forest department operations screen rather than a startup landing page.
-- **Palette:** greens only for the UI, with a neutral off-white or near-black surface. Map overlay colours are the one exception: report types and severities need distinct colours. Keep these muted and few, plus one strong colour for flash alerts.
+- **Mood:** "Field station" (chosen in #26, replacing the first "calm, official" look, which read like a government site). Warm and field-worn, like a ranger's logbook, and still useful at a glance. Not a startup landing page.
+- **Palette:** warm paper surfaces with forest greens, plus earth accents (sand, ochre, rust): a dark forest header with an ochre rule, and earthy severity and status labels. Report types and severities need distinct colours on the map, which stay few and colour-blind safe. Alert red is kept for flash alerts, Critical reports and disaster zones. Exact values are in `styles/tokens.css`.
+- **Shapes:** the map key and village popup are "field cards" (a dark top edge and a slab-serif heading on paper). Report rows carry a coloured left edge for their type. No shadows, gradients or glows.
 - **Layout:** the map fills most of the screen. A narrow reports panel sits on the left, and a detail panel slides in for the selected report. Phone layout: map on top, reports below.
-- **Type:** one plain sans-serif font.
+- **Type:** Bitter (slab serif) for headings, Inter for everything else, both self-hosted through `next/font`.
 
 ```
 ┌──────────────┬───────────────────────────────────────┐
@@ -148,7 +149,7 @@ Claude plans, writes each task's prompt, reviews the diff and checks the result.
 
 The feature list above is frozen once this doc is approved. New ideas go on the later list.
 
-**Later list:** the helpline (phone number and call intake), 3D terrain view, multiple languages, staff roles, real weather and seismic feeds, SMS alerts.
+**Later list:** the helpline (phone number and call intake), 3D terrain view, multiple languages, staff roles, real weather and seismic feeds, SMS alerts, the Neon serverless driver over port 443 (#17).
 
 ## Left to the builder
 

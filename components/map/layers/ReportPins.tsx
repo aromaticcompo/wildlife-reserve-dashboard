@@ -222,11 +222,12 @@ function Legend({ map }: { map: Map }) {
   }, [map, open]);
 
   return createPortal(
-    <div className="border border-border bg-panel text-[13px] text-text">
+    <div className="border border-rule border-t-4 border-t-forest-900 bg-panel text-[13px] text-text">
       <button type="button" aria-expanded={open} aria-controls="report-legend"
         className="h-11 px-3 font-semibold text-forest-900 map-focus sm:hidden"
         onClick={() => setOpen(value => !value)}>Legend</button>
-      <div id="report-legend" className={`space-y-1 px-3 py-2 ${open ? "" : "hidden sm:block"}`}>
+      <div id="report-legend" className={`space-y-1 px-3 pt-2 pb-3 ${open ? "" : "hidden sm:block"}`}>
+        <h3 className="pb-1 text-sm font-bold text-forest-900 max-sm:hidden">Key</h3>
         {REPORT_TYPES.map(type => (
           <div key={type} className="flex items-center gap-2">
             <span aria-hidden="true" className="size-3 rounded-full border border-forest-900"
