@@ -6,7 +6,7 @@ import { createPollStore } from "./pollStore";
 const test = (globalThis as { test?: typeof nodeTest }).test ?? nodeTest;
 const url = "/api/reports";
 
-function harness(...statuses: number[]) {
+function harness(...responses: (number | Promise<Response>)[]) {
   const requests: string[] = [];
   const timers = new Map<number, () => void>();
   const visibility = new Set<() => void>();
@@ -14,7 +14,10 @@ function harness(...statuses: number[]) {
   const store = createPollStore({
     async fetch(input) {
       requests.push(String(input));
-      return Response.json(requests.length, { status: statuses.shift() ?? 200 });
+      const response = responses.shift() ?? 200;
+      return typeof response === "number"
+        ? Response.json(requests.length, { status: response })
+        : response;
     },
     setInterval(tick, ms) {
       assert.equal(ms, 10000);
@@ -139,4 +142,50 @@ test("same-turn remount keeps the pending request and timer", async () => {
   assert.equal(requests.length, 1);
   await tick();
   assert.deepEqual(next.states.map(state => state.data), [1, 2]);
+});
+
+test("four synchronous retries restart once, then the next microtask can retry again", async () => {
+  const { watch, store, requests } = harness();
+  const { states } = watch();
+  await setImmediate();
+  for (let i = 0; i < 4; i++) store.retry(url, true);
+  assert.deepEqual(requests, [url, url]);
+  assert.equal(states.length, 2);
+  await Promise.resolve();
+  store.retry(url, true);
+  assert.deepEqual(requests, [url, url, url]);
+  await setImmediate();
+  assert.equal(store.get(url, true).data, 3);
+});
+
+test("retry ignores the late result of the request it replaced", async () => {
+  const first = Promise.withResolvers<Response>();
+  const second = Promise.withResolvers<Response>();
+  const { watch, store, requests } = harness(first.promise, second.promise);
+  const { states } = watch();
+  store.retry(url, true);
+  assert.deepEqual(requests, [url, url]);
+  second.resolve(Response.json("second"));
+  await setImmediate();
+  assert.equal(store.get(url, true).data, "second");
+  first.resolve(Response.json("first"));
+  await setImmediate();
+  assert.equal(store.get(url, true).data, "second");
+  assert.deepEqual(states.map(state => state.data), [undefined, "second"]);
+});
+
+test("last unsubscribe discards a pending result and the next subscriber loads fresh", async () => {
+  const first = Promise.withResolvers<Response>();
+  const { watch, store, requests } = harness(first.promise);
+  const { states, stop } = watch();
+  stop();
+  await Promise.resolve();
+  first.resolve(Response.json("stale"));
+  await setImmediate();
+  assert.deepEqual(states, []);
+  assert.deepEqual(store.get(url, true), {});
+  const next = watch();
+  assert.deepEqual(requests, [url, url]);
+  await setImmediate();
+  assert.deepEqual(next.states.map(state => state.data), [2]);
 });

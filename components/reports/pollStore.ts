@@ -12,6 +12,7 @@ type Entry = {
   state: State;
   listeners: Set<() => void>;
   stop: () => void;
+  retrying: boolean;
 };
 
 function key(url: string, poll: boolean) {
@@ -42,7 +43,7 @@ export function createPollStore(deps: Parameters<typeof startPolling>[2]) {
       const id = key(url, poll);
       let entry = entries.get(id);
       if (!entry) {
-        entry = { state: emptyState, listeners: new Set(), stop: () => {} };
+        entry = { state: emptyState, retrying: false, listeners: new Set(), stop: () => {} };
         entries.set(id, entry);
         entry.stop = start(entry, url, poll);
       }
@@ -61,7 +62,10 @@ export function createPollStore(deps: Parameters<typeof startPolling>[2]) {
 
     retry(url: string, poll: boolean) {
       const entry = entries.get(key(url, poll));
-      if (!entry) return;
+      if (!entry || entry.retrying) return;
+      // Several report-saved listeners and onSaved retry the same list synchronously.
+      entry.retrying = true;
+      queueMicrotask(() => { entry.retrying = false; });
       publish(entry, { ...entry.state, failure: undefined });
       entry.stop();
       entry.stop = start(entry, url, poll);
