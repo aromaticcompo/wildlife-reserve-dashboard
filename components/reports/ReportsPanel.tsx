@@ -9,7 +9,7 @@ import type { Species, Report, ReportWithEvents, StaffRef } from "@/lib/types";
 import { StatusButtons } from "./StatusButtons";
 import {
   coordinates, counts, facets, filterReports, groupReports, groups, labels, optionLabel, options,
-  place, reportSummary, ranges, readFilters, relativeTime, subject, applyFilterChange, rangeCounts, type FilterChange, type Filters,
+  place, reportSummary, ranges, readFilters, relativeTime, rowLabel, subject, applyFilterChange, rangeCounts, type FilterChange, type Filters,
 } from "./helpers";
 import { useReports } from "./useReports";
 import { replaceQuery, useSelectedReport } from "./useSelectedReport";
@@ -27,7 +27,7 @@ function Failure({ retry }: { retry: () => void }) {
 
 function Badges({ row }: { row: Report }) {
   return <span className="flex gap-2 text-xs">
-    <span data-severity={row.severity} className={styles.severity}>{labels[row.severity]}</span>
+    <span data-severity={row.severity} className={styles.severity}>{labels[row.severity]}</span>{" "}
     <span className="rounded bg-forest-50 px-2 py-1 text-forest-800">{labels[row.status]}</span>
   </span>;
 }
@@ -39,10 +39,21 @@ function absolute(iso: string) {
 function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; close: () => void }) {
   const { snapshot, failed, notFound, retry } = useReports<{ report: ReportWithEvents }>("/api/reports/" + encodeURIComponent(id));
   const row = snapshot?.data.report;
+  const section = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
+  const ready = Boolean(row || notFound || failed);
+  const handledInitialScroll = useRef(false);
   useEffect(() => {
-    back.current?.focus();
+    back.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    if (!ready || handledInitialScroll.current) return;
+    handledInitialScroll.current = true;
+    if (window.matchMedia("(max-width: 47.99rem)").matches) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      section.current?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+    }
+  }, [ready]);
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") close();
@@ -51,7 +62,7 @@ function Detail({ staff, id, close }: { staff: StaffRef | null; id: string; clos
     return () => document.removeEventListener("keydown", escape);
   }, [close]);
 
-  return <section className={styles.detail} aria-label="Report details">
+  return <section ref={section} className={styles.detail} aria-label="Report details">
     <button ref={back} onClick={close}>Back to reports</button>
     {notFound ? <p role="alert">Report not found</p> : failed ? <Failure retry={retry} /> : !row ? <Skeleton /> : <>
       <p className="mt-3 text-muted">{labels[row.type]}</p>
@@ -123,7 +134,8 @@ function Panel({ staff }: { staff: StaffRef | null }) {
   const wasOpen = useRef(false);
   const { snapshot, failed, retry } = useReports<ListData>("/api/reports", true);
   const matches = snapshot && filterReports(snapshot.data.reports, filters, snapshot.now);
-  const active = filters.hours !== "168" || facets.some(key => filters[key].length);
+  const hasFacets = facets.some(key => filters[key].length);
+  const active = filters.hours !== "168" || hasFacets;
   const update = (change: FilterChange) => replaceQuery(applyFilterChange(window.location.search, change));
   const clear = <button onClick={() => update({ key: "clear" })}>Clear filters</button>;
 
@@ -156,27 +168,33 @@ function Panel({ staff }: { staff: StaffRef | null }) {
         </select></label>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-muted">
-        <span role="status" aria-atomic="true">{matches ? reportSummary(matches.length, filters.hours) : ranges[filters.hours]}</span>
+        <span role="status" aria-atomic="true">{matches ? reportSummary(matches.length, filters.hours) : null}</span>
         {active && matches?.length !== 0 && clear}
       </div>
       {open && <FilterControls snapshot={snapshot} filters={filters} update={update} />}
       {failed && <Failure retry={retry} />}
       {!snapshot && !failed && <Skeleton />}
       {matches?.length === 0 && <div className="py-6">
-        {active ? <><p>No reports match these filters</p>{clear}</> : "No reports in this time range"}
+        {!active ? <>
+          <p>No reports in the last 7 days</p>
+          <button onClick={() => update({ key: "hours", value: "all" })}>Show all time</button>
+        </> : filters.hours === "all" && !hasFacets ? <p>No reports yet</p> : <>
+          <p>No reports match these filters</p>
+          {clear}
+        </>}
       </div>}
       {matches && snapshot && Array.from(groupReports(matches, group), ([name, items]) =>
         <section key={name}>
           {name && <h3 className="mt-3 bg-forest-50 p-2 font-semibold">{name} ({items.length})</h3>}
           <ul>{items.map(row => <li key={row.id}>
-            <button className={styles.row} onClick={event => {
+            <button className={styles.row} aria-label={rowLabel(row, snapshot.now)} onClick={event => {
               trigger.current = event.currentTarget;
               selectReport(row.id);
             }}>
-              <span className="block truncate font-semibold text-forest-900">{row.species && <><SpeciesIcon species={row.species} /> </>}{subject(row)}</span>
-              <span className="block text-muted">{place(row.zone)}</span>
+              <span className="block truncate font-semibold text-forest-900">{row.species && <><SpeciesIcon species={row.species} /> </>}{subject(row)}</span>{" "}
+              <span className="block text-muted">{place(row.zone)}</span>{" "}
               <span className="mt-2 flex flex-wrap items-center justify-between gap-1">
-                <Badges row={row} />
+                <Badges row={row} />{" "}
                 <time className="text-xs text-muted" dateTime={row.reportedAt} title={absolute(row.reportedAt)}>
                   {relativeTime(row.reportedAt, snapshot.now)}
                 </time>

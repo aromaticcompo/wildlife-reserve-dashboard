@@ -1,11 +1,29 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Map } from "maplibre-gl";
 import { MapContext } from "./context";
 import { effectiveMinZoom, REGION } from "./region";
 import { mapTilerKey, satelliteStyle } from "./style";
+
+export const MapMessages = createContext<HTMLDivElement | null>(null);
+const messageClass = "pointer-events-auto max-w-sm break-words border border-border bg-panel px-3 py-2 text-sm text-text empty:sr-only";
+
+export function MapMessage({ children }: { children: ReactNode }) {
+  const stack = useContext(MapMessages);
+  return stack && createPortal(<MessageStatus>{children}</MessageStatus>, stack);
+}
+
+function MessageStatus({ children }: { children: ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <p role="status" className={messageClass}>{mounted ? children : null}</p>;
+}
 
 interface Props {
   /** Overlay layers; they get the map through useMap(). */
@@ -17,6 +35,7 @@ interface Props {
 /** Full-size satellite map of the region. Fills its parent. */
 export default function SatelliteMap({ children, className = "relative" }: Props) {
   const container = useRef<HTMLDivElement>(null);
+  const [stack, setStack] = useState<HTMLDivElement | null>(null);
   const [map, setMap] = useState<Map | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = mapTilerKey();
@@ -102,7 +121,7 @@ export default function SatelliteMap({ children, className = "relative" }: Props
     };
   }, [key]);
 
-  const message = !key ? "Add NEXT_PUBLIC_MAPTILER_KEY to .env.local to show the satellite map." : error;
+  const message = !key ? "Add NEXT_PUBLIC_MAPTILER_KEY to .env.local to show the satellite map." : error ?? (map ? null : "Loading map…");
 
   return (
     <div className={`h-full w-full overflow-hidden bg-[#2e3a2f] ${className}`}>
@@ -111,13 +130,12 @@ export default function SatelliteMap({ children, className = "relative" }: Props
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <p
-        role="status"
-        className="absolute left-4 right-16 top-4 z-10 break-words border border-border bg-panel px-3 py-2 text-sm text-text empty:sr-only"
-      >
-        {message}
-      </p>
-      <MapContext value={map}>{children}</MapContext>
+      <div ref={setStack} className="absolute left-3 right-3 bottom-10 z-1 max-h-[max(4.5rem,calc(100%-14rem))] overflow-y-auto flex flex-col items-start gap-2 pointer-events-none">
+        <p role="status" className={messageClass}>{message}</p>
+      </div>
+      <MapMessages value={stack}>
+        <MapContext value={map}>{children}</MapContext>
+      </MapMessages>
     </div>
   );
 }

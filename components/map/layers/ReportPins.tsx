@@ -9,6 +9,7 @@ import { REPORT_TYPES, SEVERITIES, type Report } from "@/lib/types";
 import { filterReports, labels, readFilters, validReportId } from "@/components/reports/helpers";
 import { useReports } from "@/components/reports/useReports";
 import { replaceQuery } from "@/components/reports/useSelectedReport";
+import { MapMessage } from "../SatelliteMap";
 import { useMap } from "../context";
 import type { LngLat } from "../region";
 import { reportHref } from "./villagePopup";
@@ -76,11 +77,30 @@ export function ReportPins({ staff }: { staff: boolean }) {
   return map ? <Pins map={map} staff={staff} /> : null;
 }
 
+type Draw = { map: Map; status: "drawn" } | { map: Map; status: "error"; now: number | undefined };
+
+function drawStatus(draw: Draw | null, map: Map, now: number | undefined) {
+  if (draw?.map !== map) return null;
+  return draw.status === "drawn" || draw.now === now ? draw.status : null;
+}
+
 function Pins({ map, staff }: { map: Map; staff: boolean }) {
   const search = useSearchParams();
   const selected = validReportId(search.get("report"));
-  const { snapshot, retry } = useReports<{ reports: Report[] }>("/api/reports", true);
+  const { snapshot, failed, retry } = useReports<{ reports: Report[] }>("/api/reports", true);
+  const [draw, setDraw] = useState<Draw | null>(null);
+  const now = snapshot?.now;
+  const status = drawStatus(draw, map, now);
   const followed = useRef<string | null>(null);
+
+  useEffect(() => {
+    const errors = map.on("error", event => {
+      if ("sourceId" in event && event.sourceId === PINS) {
+        setDraw(previous => drawStatus(previous, map, now) ? previous : { map, status: "error", now });
+      }
+    });
+    return () => errors.unsubscribe();
+  }, [map, now]);
 
   // Add pins above GeographyLayer's labels before listeners and data need the sources.
   useEffect(() => {
@@ -158,7 +178,27 @@ function Pins({ map, staff }: { map: Map; staff: boolean }) {
     followed.current = selected;
   }, [map, search, selected, snapshot]);
 
-  return <Legend map={map} />;
+  useEffect(() => {
+    if (!snapshot || status) return;
+    function onRender() {
+      if (map.isSourceLoaded(PINS)) {
+        // MapLibre can report a failed source as loaded on the next render.
+        setDraw(previous => drawStatus(previous, map, now) ? previous : { map, status: "drawn" });
+      }
+    }
+    map.on("render", onRender);
+    return () => { map.off("render", onRender); };
+  }, [map, now, snapshot, status]);
+
+  return <>
+    <Legend map={map} />
+    <MapMessage>
+      {status === "error" ? "Report pins could not be drawn." : failed && !snapshot ? <>
+        Report pins could not load.{" "}
+        <button type="button" onClick={retry} className="font-semibold text-forest-800 underline min-h-11">Retry</button>
+      </> : status === "drawn" ? null : "Loading reports…"}
+    </MapMessage>
+  </>;
 }
 
 function Legend({ map }: { map: Map }) {
@@ -184,7 +224,7 @@ function Legend({ map }: { map: Map }) {
   return createPortal(
     <div className="border border-border bg-panel text-[13px] text-text">
       <button type="button" aria-expanded={open} aria-controls="report-legend"
-        className="h-11 px-3 font-semibold text-forest-900 focus-visible:outline-2 focus-visible:outline-forest-900 sm:hidden"
+        className="h-11 px-3 font-semibold text-forest-900 map-focus sm:hidden"
         onClick={() => setOpen(value => !value)}>Legend</button>
       <div id="report-legend" className={`space-y-1 px-3 py-2 ${open ? "" : "hidden sm:block"}`}>
         {REPORT_TYPES.map(type => (

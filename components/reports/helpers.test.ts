@@ -3,7 +3,7 @@ import test from "node:test";
 import type { Report } from "@/lib/types";
 import {
   applyFilterChange, rangeCounts, validReportId, coordinates, counts, cropLabel, filterReports, groupReports, labels, place, reportSummary, readFilters,
-  relativeTime, subject, writeFilters,
+  relativeTime, rowLabel, subject, writeFilters,
 } from "./helpers";
 
 const now = Date.parse("2026-01-12T12:00:00Z");
@@ -63,6 +63,14 @@ test("URL filters round-trip, discard invalid choices and preserve selection", (
   assert.deepEqual(readFilters(written), filters);
   assert.equal(writeFilters(written, read("hours=bad")).toString(), "report=123&map=on");
   assert.equal(read("").hours, "168");
+});
+
+test("row labels separate the subject, place, severity, status and time", () => {
+  assert.equal(rowLabel(first, now), "Asian elephant, Malegudda, water, High, New, 12 min ago");
+  assert.equal(rowLabel({
+    ...first, type: "crop_damage", crop: "ragi", species: "gaur", zone: "kalkunda-farmland",
+    village: "kalkunda", severity: "critical", status: "resolved", reportedAt: ago(1440),
+  }, now), "Ragi, damaged by gaur, Kalkunda, farmland, Critical, Resolved, 1 day ago");
 });
 
 test("subjects and geography use human labels", () => {
