@@ -32,6 +32,7 @@ export function FlashBanner() {
 
   if (!state) return null;
   const { report, more, ids } = state;
+  const suffix = moreText(more);
 
   function dismiss() {
     const next = new Set([...dismissed, ...ids]);
@@ -41,7 +42,7 @@ export function FlashBanner() {
 
   return (
     <div role="alert" className="flex flex-wrap items-center gap-x-4 bg-alert px-4 py-2 text-sm text-white">
-      <span>{bannerText(report)} {moreText(more)}</span>
+      <span>{bannerText(report)}{suffix && <>{" "}<span className="whitespace-nowrap">{suffix}</span></>}</span>
       <button type="button" className={button}
         onClick={() => replaceQuery(reportHref(window.location.search, report.id))}>Show report</button>
       <button type="button" className={button} onClick={dismiss}>Dismiss</button>
