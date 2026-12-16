@@ -77,23 +77,34 @@ export function ReportPins({ staff }: { staff: boolean }) {
   return map ? <Pins map={map} staff={staff} /> : null;
 }
 
+type Draw = { map: Map; status: "drawn" } | { map: Map; status: "error"; now: number | undefined };
+
+function drawStatus(draw: Draw | null, map: Map, now: number | undefined) {
+  if (draw?.map !== map) return null;
+  return draw.status === "drawn" || draw.now === now ? draw.status : null;
+}
+
 function Pins({ map, staff }: { map: Map; staff: boolean }) {
   const search = useSearchParams();
   const selected = validReportId(search.get("report"));
   const { snapshot, failed, retry } = useReports<{ reports: Report[] }>("/api/reports", true);
-  const [draw, setDraw] = useState<{ map: Map; status: "drawn" | "error" } | null>(null);
-  const status = draw?.map === map ? draw.status : null;
+  const [draw, setDraw] = useState<Draw | null>(null);
+  const now = snapshot?.now;
+  const status = drawStatus(draw, map, now);
   const followed = useRef<string | null>(null);
 
-  // Add pins above GeographyLayer's labels before listeners and data need the sources.
   useEffect(() => {
     const errors = map.on("error", event => {
       if ("sourceId" in event && event.sourceId === PINS) {
-        setDraw(previous => previous?.map === map ? previous : { map, status: "error" });
+        setDraw(previous => drawStatus(previous, map, now) ? previous : { map, status: "error", now });
       }
     });
-    addLayers(map);
     return () => errors.unsubscribe();
+  }, [map, now]);
+
+  // Add pins above GeographyLayer's labels before listeners and data need the sources.
+  useEffect(() => {
+    addLayers(map);
   }, [map]);
 
   useEffect(() => {
@@ -172,12 +183,12 @@ function Pins({ map, staff }: { map: Map; staff: boolean }) {
     function onRender() {
       if (map.isSourceLoaded(PINS)) {
         // MapLibre can report a failed source as loaded on the next render.
-        setDraw(previous => previous?.map === map ? previous : { map, status: "drawn" });
+        setDraw(previous => drawStatus(previous, map, now) ? previous : { map, status: "drawn" });
       }
     }
     map.on("render", onRender);
     return () => { map.off("render", onRender); };
-  }, [map, snapshot, status]);
+  }, [map, now, snapshot, status]);
 
   return <>
     <Legend map={map} />

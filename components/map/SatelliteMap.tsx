@@ -9,7 +9,7 @@ import { effectiveMinZoom, REGION } from "./region";
 import { mapTilerKey, satelliteStyle } from "./style";
 
 export const MapMessages = createContext<HTMLDivElement | null>(null);
-const messageClass = "pointer-events-auto max-w-sm break-words border border-border bg-panel px-3 py-2 text-sm text-text empty:hidden";
+const messageClass = "pointer-events-auto max-w-sm break-words border border-border bg-panel px-3 py-2 text-sm text-text empty:sr-only";
 
 export function MapMessage({ children }: { children: ReactNode }) {
   const stack = useContext(MapMessages);
@@ -130,7 +130,7 @@ export default function SatelliteMap({ children, className = "relative" }: Props
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <div ref={setStack} className="absolute left-3 right-3 bottom-10 z-1 max-h-[50%] overflow-y-auto flex flex-col items-start gap-2 pointer-events-none">
+      <div ref={setStack} className="absolute left-3 right-3 bottom-10 z-1 max-h-[calc(100%-14rem)] overflow-y-auto flex flex-col items-start gap-2 pointer-events-none">
         <p role="status" className={messageClass}>{message}</p>
       </div>
       <MapMessages value={stack}>
