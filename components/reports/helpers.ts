@@ -57,6 +57,12 @@ export function place(id: string) {
   return `${villages.get(village ?? "reserve")}, ${zoneLabel(id).toLowerCase()}`;
 }
 
+export function rowLabel(row: Report, now: number): string {
+  return [
+    subject(row), place(row.zone), labels[row.severity], labels[row.status], relativeTime(row.reportedAt, now),
+  ].join(", ");
+}
+
 export const facets = ["type", "severity", "status", "village", "species"] as const;
 type Facet = typeof facets[number];
 export const options = {

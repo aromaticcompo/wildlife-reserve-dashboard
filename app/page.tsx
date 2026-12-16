@@ -41,13 +41,14 @@ export default function Home() {
   return (
     <>
       <header className="flex items-center justify-between gap-3 whitespace-nowrap text-sm border-b border-border bg-panel px-5 py-4">
+        <a href="#reports-heading" className="skip-link">Skip to reports</a>
         <h1 className="shrink-0 font-semibold sm:text-lg text-forest-900">
           Wildlife<span className="max-sm:sr-only"> reserve dashboard</span>
         </h1>
         <Suspense fallback={null}><StaffMenu /></Suspense>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
-        <main className="relative flex h-[60vh] flex-col md:order-2 md:h-auto md:flex-1">
+        <main className="relative flex h-[55vh] flex-col md:order-2 md:h-auto md:flex-1">
           <Suspense fallback={null}><FlashBanner /></Suspense>
           <h2 className="sr-only">Map</h2>
           <div className="relative flex-1">
