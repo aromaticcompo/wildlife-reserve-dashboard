@@ -130,7 +130,7 @@ export default function SatelliteMap({ children, className = "relative" }: Props
       <div className="absolute inset-0">
         <div ref={container} className="h-full w-full" />
       </div>
-      <div ref={setStack} className="absolute left-3 right-3 bottom-10 z-1 max-h-[calc(100%-14rem)] overflow-y-auto flex flex-col items-start gap-2 pointer-events-none">
+      <div ref={setStack} className="absolute left-3 right-3 bottom-10 z-1 max-h-[max(4.5rem,calc(100%-14rem))] overflow-y-auto flex flex-col items-start gap-2 pointer-events-none">
         <p role="status" className={messageClass}>{message}</p>
       </div>
       <MapMessages value={stack}>
