@@ -78,7 +78,7 @@ Each successful run adds one report and advances up to three unresolved seed or 
 
 ## Reports API
 
-- `GET /api/reports` returns up to 500 reports, newest first. Repeat `type`, `severity`, `status` or `village` (village ID) or separate values with commas. Use ISO dates or times for `since` and `until`. A positive `hours` value overrides `since`. Species filtering happens in the dashboard.
+- `GET /api/reports` returns up to 500 reports, newest first. Repeat `type`, `severity`, `status` or `village` (village ID) or separate values with commas. Use ISO dates or date-times for `since` and `until`. A positive decimal `hours` value within the supported date range overrides a valid `since` value. Species filtering happens in the dashboard.
 - `GET /api/reports/:id` returns one report and its status timeline.
 
 Both write routes require a same-origin request, a signed-in staff member and `Content-Type: application/json`.
