@@ -95,6 +95,25 @@ describe("simulator database", { skip: url ? false : "TEST_DATABASE_URL not set"
     assert.equal((await db`select 1 from report_events where report_id = ${created}`).length, 0);
   });
 
+  test("overlapping runs skip as busy without changing report or event counts", async () => {
+    const db = sql();
+    const counts = async () => {
+      const [row] = await db`select (select count(*) from reports) as reports,
+        (select count(*) from report_events) as events`;
+      return row;
+    };
+    const beforeCounts = await counts();
+    await db.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(1100)`;
+      const result = await runSimulation(db);
+      assert.equal(result.skipped, "busy");
+      assert.equal(result.created, undefined);
+      assert.deepEqual(result.moved, []);
+      assert.equal(result.deleted, 0);
+    });
+    assert.deepEqual(await counts(), beforeCounts);
+  });
+
   test("stale deliveries write nothing", async () => {
     const db = sql();
     const now = Date.now();
