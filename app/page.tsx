@@ -11,6 +11,7 @@ import { ReportsPanel } from "@/components/reports/ReportsPanel";
 import { GeographySummary } from "@/components/map/layers/GeographySummary";
 import { GeographyLayer } from "@/components/map/layers/geography";
 import { SatelliteMap } from "@/components/map";
+import { CreditsMenu } from "@/components/credits/CreditsMenu";
 
 async function StaffMenu() {
   const staff = await currentStaff();
@@ -45,7 +46,10 @@ export default function Home() {
         <h1 className="shrink-0 font-semibold sm:text-lg text-panel">
           Wildlife<span className="max-sm:sr-only text-ochre-200"> reserve dashboard</span>
         </h1>
-        <Suspense fallback={null}><StaffMenu /></Suspense>
+        <div className="flex min-w-0 items-center gap-3">
+          <Suspense fallback={null}><StaffMenu /></Suspense>
+          <CreditsMenu />
+        </div>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
         <main className="relative flex h-[55vh] flex-col md:order-2 md:h-auto md:flex-1">
@@ -70,19 +74,6 @@ export default function Home() {
           <Suspense fallback={null}><StaffReports /></Suspense>
         </aside>
       </div>
-      <footer className="border-t-4 border-ochre-600 bg-forest-900 px-5 py-3 text-sm text-sand-200">
-        <p>
-          <span className="font-semibold text-ochre-200">Credits</span>{" "}
-          <span aria-hidden="true" className="hidden sm:inline">· </span>
-          <span className="block sm:inline">
-            <span className="font-semibold text-panel">Abhiram Tapoonidhi</span>: front-end &amp; back-end development, testing
-          </span>{" "}
-          <span aria-hidden="true" className="hidden sm:inline">· </span>
-          <span className="block sm:inline">
-            <span className="font-semibold text-panel">Syeda Siddique Hafiza</span>: UI theme design, presentation lead, testing
-          </span>
-        </p>
-      </footer>
     </>
   );
 }
