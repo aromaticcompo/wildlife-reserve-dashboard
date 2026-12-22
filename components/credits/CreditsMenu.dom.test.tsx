@@ -27,7 +27,7 @@ test("1. Closed by default with aria-expanded=false and opens on click with name
   assert.ok(screen.getByRole("heading", { name: "Credits" }));
   assert.ok(screen.getByText("Abhiram Tapoonidhi"));
   assert.ok(screen.getByText("Front-end & back-end development, testing"));
-  assert.ok(screen.getByText("Syeda Siddique Hafiza"));
+  assert.ok(screen.getByText("Syeda Siddiqa E Hafiza"));
   assert.ok(screen.getByText("UI theme design, presentation lead, testing"));
 
   const github = screen.getByRole("link", { name: "Abhiram Tapoonidhi on GitHub" });
@@ -54,7 +54,7 @@ test("2. Each person's LinkedIn link points to their own profile and opens safel
       "https://www.linkedin.com/in/abhiram-tapoonidhi-548552325/",
     ],
     [
-      "Syeda Siddique Hafiza on LinkedIn",
+      "Syeda Siddiqa E Hafiza on LinkedIn",
       "https://www.linkedin.com/in/syeda-siddiqa-e-hafiza-a62446437/",
     ],
   ];

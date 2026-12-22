@@ -16,7 +16,7 @@ User changed the plan: NO footer. Credits open from a three-line (hamburger) but
      - `<h2 className="font-semibold text-forest-900">Credits</h2>` (heading font like the Key heading)
      - List (`<ul>`), each person:
        - **Abhiram Tapoonidhi** — Front-end & back-end development, testing — links: GitHub https://github.com/aromaticcompo (LinkedIn to be added later: leave a clearly named constant `ABHIRAM_LINKEDIN = ""` and only render the LinkedIn link when it is non-empty)
-       - **Syeda Siddique Hafiza** — UI theme design, presentation lead, testing (no links yet; same pattern: `HAFIZA_LINKEDIN = ""`)
+       - **Syeda Siddiqa E Hafiza** — UI theme design, presentation lead, testing (no links yet; same pattern: `HAFIZA_LINKEDIN = ""`)
      - Links: `target="_blank" rel="noopener noreferrer"`, underlined, `text-forest-800 font-semibold`, accessible name like "Abhiram Tapoonidhi on GitHub" (visible text can be "GitHub").
    - Esc: keydown listener on document while open; closes and focuses the button.
    - Outside click: pointerdown on document while open; ignore events inside the wrapper.

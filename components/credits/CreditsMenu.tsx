@@ -36,12 +36,12 @@ const PEOPLE: Person[] = [
     ],
   },
   {
-    name: "Syeda Siddique Hafiza",
+    name: "Syeda Siddiqa E Hafiza",
     role: "UI theme design, presentation lead, testing",
     links: [
       {
         label: "LinkedIn",
-        ariaLabel: "Syeda Siddique Hafiza on LinkedIn",
+        ariaLabel: "Syeda Siddiqa E Hafiza on LinkedIn",
         href: HAFIZA_LINKEDIN,
       },
     ],
