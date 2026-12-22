@@ -11,6 +11,7 @@ import { ReportsPanel } from "@/components/reports/ReportsPanel";
 import { GeographySummary } from "@/components/map/layers/GeographySummary";
 import { GeographyLayer } from "@/components/map/layers/geography";
 import { SatelliteMap } from "@/components/map";
+import { CreditsMenu } from "@/components/credits/CreditsMenu";
 
 async function StaffMenu() {
   const staff = await currentStaff();
@@ -45,7 +46,10 @@ export default function Home() {
         <h1 className="shrink-0 font-semibold sm:text-lg text-panel">
           Wildlife<span className="max-sm:sr-only text-ochre-200"> reserve dashboard</span>
         </h1>
-        <Suspense fallback={null}><StaffMenu /></Suspense>
+        <div className="flex min-w-0 items-center gap-3">
+          <Suspense fallback={null}><StaffMenu /></Suspense>
+          <CreditsMenu />
+        </div>
       </header>
       <div className="flex flex-1 flex-col md:flex-row">
         <main className="relative flex h-[55vh] flex-col md:order-2 md:h-auto md:flex-1">
