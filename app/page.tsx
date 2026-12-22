@@ -70,6 +70,19 @@ export default function Home() {
           <Suspense fallback={null}><StaffReports /></Suspense>
         </aside>
       </div>
+      <footer className="border-t-4 border-ochre-600 bg-forest-900 px-5 py-3 text-sm text-sand-200">
+        <p>
+          <span className="font-semibold text-ochre-200">Credits</span>{" "}
+          <span aria-hidden="true" className="hidden sm:inline">· </span>
+          <span className="block sm:inline">
+            <span className="font-semibold text-panel">Abhiram Tapoonidhi</span>: front-end &amp; back-end development, testing
+          </span>{" "}
+          <span aria-hidden="true" className="hidden sm:inline">· </span>
+          <span className="block sm:inline">
+            <span className="font-semibold text-panel">Syeda Siddique Hafiza</span>: UI theme design, presentation lead, testing
+          </span>
+        </p>
+      </footer>
     </>
   );
 }
