@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export const ABHIRAM_LINKEDIN = "";
-export const HAFIZA_LINKEDIN = "";
+export const ABHIRAM_LINKEDIN = "https://www.linkedin.com/in/abhiram-tapoonidhi-548552325/";
+export const HAFIZA_LINKEDIN =
+  "https://www.linkedin.com/in/syeda-siddiqa-e-hafiza-a62446437/";
 
 type CreditLink = {
   label: string;
@@ -27,30 +28,22 @@ const PEOPLE: Person[] = [
         ariaLabel: "Abhiram Tapoonidhi on GitHub",
         href: "https://github.com/aromaticcompo",
       },
-      ...(ABHIRAM_LINKEDIN
-        ? [
-            {
-              label: "LinkedIn",
-              ariaLabel: "Abhiram Tapoonidhi on LinkedIn",
-              href: ABHIRAM_LINKEDIN,
-            },
-          ]
-        : []),
+      {
+        label: "LinkedIn",
+        ariaLabel: "Abhiram Tapoonidhi on LinkedIn",
+        href: ABHIRAM_LINKEDIN,
+      },
     ],
   },
   {
     name: "Syeda Siddique Hafiza",
     role: "UI theme design, presentation lead, testing",
     links: [
-      ...(HAFIZA_LINKEDIN
-        ? [
-            {
-              label: "LinkedIn",
-              ariaLabel: "Syeda Siddique Hafiza on LinkedIn",
-              href: HAFIZA_LINKEDIN,
-            },
-          ]
-        : []),
+      {
+        label: "LinkedIn",
+        ariaLabel: "Syeda Siddique Hafiza on LinkedIn",
+        href: HAFIZA_LINKEDIN,
+      },
     ],
   },
 ];

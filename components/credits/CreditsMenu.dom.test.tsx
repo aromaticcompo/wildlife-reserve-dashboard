@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { ABHIRAM_LINKEDIN, CreditsMenu, HAFIZA_LINKEDIN } from "./CreditsMenu";
+import { CreditsMenu } from "./CreditsMenu";
 
 after(() => {
   cleanup();
@@ -40,20 +40,31 @@ test("1. Closed by default with aria-expanded=false and opens on click with name
   assert.equal(document.getElementById("credits-card"), null);
 });
 
-test("2. LinkedIn links are not rendered while their constants are empty", (t) => {
+test("2. Each person's LinkedIn link points to their own profile and opens safely in a new tab", (t) => {
   t.after(() => {
     cleanup();
   });
 
-  assert.equal(ABHIRAM_LINKEDIN, "");
-  assert.equal(HAFIZA_LINKEDIN, "");
-
   render(<CreditsMenu />);
   fireEvent.click(screen.getByRole("button", { name: "Credits" }));
 
-  assert.equal(screen.queryByRole("link", { name: /linkedin/i }), null);
-  assert.equal(screen.queryByText(/linkedin/i), null);
-  assert.equal(screen.getAllByRole("link").length, 1);
+  const profiles = [
+    [
+      "Abhiram Tapoonidhi on LinkedIn",
+      "https://www.linkedin.com/in/abhiram-tapoonidhi-548552325/",
+    ],
+    [
+      "Syeda Siddique Hafiza on LinkedIn",
+      "https://www.linkedin.com/in/syeda-siddiqa-e-hafiza-a62446437/",
+    ],
+  ];
+  for (const [name, href] of profiles) {
+    const link = screen.getByRole("link", { name });
+    assert.equal(link.getAttribute("href"), href);
+    assert.equal(link.getAttribute("target"), "_blank");
+    assert.equal(link.getAttribute("rel"), "noopener noreferrer");
+  }
+  assert.equal(screen.getAllByRole("link").length, 3);
 });
 
 test("3. Escape closes the open card and returns focus to the Credits button", (t) => {
